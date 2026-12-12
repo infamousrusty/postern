@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Documentation impact rules, read by "tool/docs.sh impact" (docs.yml, job
+# docs-impact). A pull request that touches a path on the left must also
+# change at least one of the documents on the right, or carry the label
+# docs-not-needed, which only a maintainer can apply.
+#
+#   <kind> <path pattern> <document pattern>...
+#
+# kind "any" fires on every change, "add-del" only when a file is added or
+# removed. Patterns are shell patterns; "*" also matches "/".
+
+# Init configuration and routing are the access-control policy of the image.
+any     repos/endpoint/run/*            docs/architecture/* docs/security/* docs/testing/* docs/limitations.md docs/adr/*
+
+# Session interfaces between components.
+any     repos/endpoint/include/*        docs/architecture/* docs/security/* docs/adr/*
+
+# A component appears or disappears.
+add-del repos/endpoint/src/*/target.mk  docs/architecture/* docs/adr/*
+
+# Pinned upstream inputs.
+any     pins.env                        docs/platform-record.md docs/adr/*
+
+# A workflow appears or disappears, or the branch rules change.
+add-del .github/workflows/*             docs/ci.md docs/adr/*
+any     .github/rulesets/*              docs/repo-settings.md docs/ci.md docs/adr/*
+
+# Licence, security policy and the coding rules are decisions in themselves.
+any     LICENSE                         docs/adr/*
+any     docs/coding-rules.md            docs/adr/* docs/ci.md docs/limitations.md

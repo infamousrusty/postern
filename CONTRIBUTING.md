@@ -35,6 +35,22 @@ or an action SHA under `.github/workflows/` is a supply-chain change. State in
 the pull request where the new value comes from and how it was verified.
 Actions are pinned to full commit SHAs with the version in a trailing comment.
 
+## Documentation and decisions
+
+Documentation is part of the change, not a follow-up.
+
+- A change that alters architecture, policy, a pinned input or the trust
+  model updates the documents that describe it, in the same pull request.
+  CI checks this for the paths listed in `tool/docs-impact.rules`.
+- A decision of that kind is recorded as an ADR: `make adr TITLE="..."`.
+  [ADR-0001](docs/adr/0001-record-architecture-decisions.md) says when one
+  is required.
+- After adding or renaming a document or a record, run `make docs` and
+  commit the regenerated indexes. `make docs-check` runs what CI runs.
+
+The rules and the automation are described in the
+[documentation guide](docs/documentation.md).
+
 ## Security exceptions
 
 A finding that will not be fixed immediately needs an entry in the exception

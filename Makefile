@@ -26,3 +26,15 @@ format:
 
 clean:
 	rm -rf work/build
+
+# Documentation: regenerate the indexes, run the checks that CI runs, start a
+# decision record (make adr TITLE="Use X for Y"). See docs/documentation.md.
+.PHONY: docs docs-check adr
+docs:
+	tool/docs.sh index
+
+docs-check:
+	tool/docs.sh check
+
+adr:
+	tool/docs.sh adr "$(TITLE)"
