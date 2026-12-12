@@ -9,7 +9,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 . "$root/pins.env"
 work="${WORK_DIR:-$root/work}"
-targets=(app/m1_server app/m1_client app/m1_rogue app/m3_client)
+targets=(app/m1_server app/m1_client app/m1_rogue app/m3_client
+	app/log_forwarder app/m4_chatter)
 
 # force recompilation so that every own source file is analysed
 for target in "${targets[@]}"; do rm -rf "$work/build/$target"; done

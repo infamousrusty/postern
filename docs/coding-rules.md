@@ -22,6 +22,16 @@ Error handling follows Genode's exception-free style (Genode Foundations
 26.05, section 7.2): fallible operations return a value that the caller must
 inspect.
 
+Rule 3 does not bind third-party libraries. A component that links OpenSSL
+or lwIP inherits their dynamic allocation, which is bounded only by the
+component's RAM quota. Own code in such a component still follows rule 3:
+the log forwarder keeps its records in a fixed-size ring and its frame in a
+fixed buffer.
+
+Logic that needs neither Genode nor libc (parsers, formatters, buffers)
+lives in headers under `repos/endpoint/include` without Genode includes, so
+that `make test` can build and run it on the host with sanitisers.
+
 Rule 10 has one accepted deviation: a component that includes libc headers
 is compiled without `-Wconversion`, because the FreeBSD headers do not pass
 it (limitations register, entry 13). Its `target.mk` states this.

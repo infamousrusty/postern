@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Milestone M4: time and logs, in QEMU
+#
+# The log forwarder (own component) offers the LOG service to the other
+# components and sends their output as RFC 5424 syslog over TLS 1.3 to a
+# test rsyslog on the host. Genode's sntp_client fetches the time from a
+# test NTP server on the host and reports it to the forwarder.
+#
+# Network policy: the NIC router gives the forwarder's domain one rule
+# (TCP to the log receiver, port 6514) and the SNTP client's domain one
+# rule (UDP to the time server, port 123). There is no other rule.
+#
+# The host-side servers come from tool/m4-services.sh. QEMU's user network
+# makes the host reachable as 10.0.2.2. Phases:
+#
+#   A  receiver up: logs of every forwarded component arrive, time is set,
+#      probes to other destinations are dropped
+#   B  receiver stopped: components keep running, the ring buffer overflows
+#   C  impostors on the receiver's port, one with a certificate of another
+#      CA and one with a certificate for another name: both are refused and
+#      receive no log data
+#   D  receiver back: the forwarder reconnects and reports the number of
+#      dropped lines
+#
+# The forwarder's libc gets a fixed date as its real-time clock. OpenSSL
+# reads the clock during the handshake, but no trust decision depends on
+# it: the forwarder disables the validity-period check on purpose.
+#
+# Three components cannot log through the forwarder because it depends on
+# them to start: timer, the report store for the time, and the NIC router.
+# Their output and the forwarder's own goes to the kernel's serial console
+# (docs/limitations.md).
+#
+
+set endpoint_dir [repository_contains run/m4.run]
+set services     [file normalize [file join $endpoint_dir .. .. tool m4-services.sh]]
+
+if {![info exists ::env(SVC_DIR)]} {
+	puts stderr "Error: SVC_DIR is not set; start this scenario with tool/run.sh m4"
+	exit 1
+}
+set svc_dir $::env(SVC_DIR)
+
+proc svc { args } {
+	global services svc_dir
+	exec $services [lindex $args 0] $svc_dir {*}[lrange $args 1 end] >@stdout 2>@stderr
+}
+
+proc fail { msg } {
+	puts stderr "Error: $msg"
+	exit 1
+}
+
+build {
+	core init timer lib/ld
+	server/report_rom driver/acpi app/pci_decode driver/platform/pc
+	driver/nic/pc server/nic_router
+	lib/libc lib/libm lib/vfs lib/vfs_lwip lib/vfs_jitterentropy
+	lib/libssl-minimal lib/libcrypto-minimal
+	app/sntp_client
+	app/log_forwarder app/m4_chatter app/m3_client
+}
+
+create_boot_directory
+
+install_config {
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
+
++ default | caps: 100 | ram: 1M
+
++ start timer
+  + provides | + service Timer
+  + route
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service LOG     | + parent
+    + service IRQ     | + parent
+    + service IO_PORT | + parent
+    + service IO_MEM  | + parent
+
++ start time_reports
+  + binary report_rom
+  + provides
+    + service Report
+    + service ROM
+  + config | verbose: no
+    + policy | label: log_forwarder -> set_rtc | report: sntp_client -> set_rtc
+  + route
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
+
++ start nic_router | caps: 200 | ram: 10M
+  + provides
+    + service Nic
+    + service Uplink
+  + config | verbose_domain_state: yes
+    + policy | label_prefix: pc_nic        | domain: uplink
+    + policy | label_prefix: log_forwarder | domain: logs
+    + policy | label_prefix: m4_probe      | domain: logs
+    + policy | label_prefix: sntp_client   | domain: time
+    + domain uplink | interface: 10.0.2.55/24 | gateway: 10.0.2.2
+      + nat | domain: logs | tcp-ports: 16
+      + nat | domain: time | udp-ports: 16
+    + domain logs | interface: 10.0.3.1/24 | verbose_packet_drop: yes
+      + tcp | dst: 10.0.2.2/32
+        + permit | port: 6514 | domain: uplink
+    + domain time | interface: 10.0.4.1/24 | verbose_packet_drop: yes
+      + udp | dst: 10.0.2.2/32
+        + permit | port: 123 | domain: uplink
+  + route
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+
++ start log_forwarder | caps: 300 | ram: 64M
+  + provides | + service LOG
+  + config
+  |   hostname:    endpoint-01
+  |   dst_ip:      10.0.2.2
+  |   dst_port:    6514
+  |   server_name: logs.test
+  |   facility:    16
+  |   retry_ms:    1000
+  |   ring_lines:  64
+  |   echo:        yes
+    + libc | stdout: /dev/log | stderr: /dev/log | socket: /socket | rng: /dev/random | rtc: /dev/rtc
+    + vfs
+      + dir dev
+        + log
+        + jitterentropy | name: random
+        + inline rtc | : 2026-01-01 00:00
+      + dir socket
+        + lwip | ip_addr: 10.0.3.2 | netmask: 255.255.255.0 | gateway: 10.0.3.1
+  + route
+    + service ROM | label: set_rtc | + child time_reports
+    + service Nic   | + child nic_router
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+
++ start drivers_reports
+  + binary report_rom
+  + provides
+    + service Report
+    + service ROM
+  + config | verbose: no
+    + policy | label: pci_decode -> system     | report: acpi -> acpi
+    + policy | label: platform -> devices      | report: pci_decode -> devices
+    + policy | label: platform -> system       | report: unused
+    + policy | label: platform -> sleep_states | report: unused
+  + route
+    + service LOG | + child log_forwarder
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+
++ start acpi | caps: 350 | ram: 6M
+  + route
+    + service LOG    | + child log_forwarder
+    + service Report | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+    + service RM     | + parent
+
++ start pci_decode | caps: 350
+  + route
+    + service LOG | + child log_forwarder
+    + service ROM | label: system | + child drivers_reports
+    + service Report              | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+
++ start platform | caps: 400 | ram: 4M | managing_system: yes
+  + binary pc_platform
+  + provides
+    + service Platform
+    + service Dma
+  + config
+  | + policy | label_prefix: pc_nic | info: yes | + pci | class: ETHERNET
+  + route
+    + service LOG | + child log_forwarder
+    + service ROM | label: devices      | + child drivers_reports
+    + service ROM | label: system       | + child drivers_reports
+    + service ROM | label: sleep_states | + child drivers_reports
+    + service Timer   | + child timer
+    + service IRQ     | + parent
+    + service IO_MEM  | + parent
+    + service IO_PORT | + parent
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service RM      | + parent
+
++ start pc_nic | caps: 140 | ram: 16M
+  + route
+    + service LOG      | + child log_forwarder
+    + service Platform | + child platform
+    + service Dma      | + child platform
+    + service Uplink   | + child nic_router
+    + service Timer    | + child timer
+    + service ROM      | + parent
+    + service PD       | + parent
+    + service CPU      | + parent
+    + service RM       | + parent
+
++ start sntp_client | ram: 8M
+  + config
+  |   interface:  10.0.4.2/24
+  |   gateway:    10.0.4.1
+  |   dst_addr:   10.0.2.2
+  |   period_min: 1
+  |   verbose:    yes
+  + route
+    + service LOG    | + child log_forwarder
+    + service Report | + child time_reports
+    + service Nic    | + child nic_router
+    + service Timer  | + child timer
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+    + service RM     | + parent
+
++ start m4_chatter
+  + route
+    + service LOG   | + child log_forwarder
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+
++ start m4_probe | caps: 200 | ram: 32M
+  + binary m3_client
+  + config
+    + libc | stdout: /dev/log | stderr: /dev/log | socket: /socket
+    + vfs
+      + dir dev | + log
+      + dir socket
+        + lwip | ip_addr: 10.0.3.3 | netmask: 255.255.255.0 | gateway: 10.0.3.1
+    + probe | name: receiver      | proto: tcp | ip: 10.0.2.2   | port: 6514 | expect: connect | attempts: 15
+    + probe | name: other_port    | proto: tcp | ip: 10.0.2.100 | port: 6515 | expect: none
+    + probe | name: other_address | proto: tcp | ip: 10.0.2.100 | port: 6514 | expect: none
+    + probe | name: ntp_from_logs | proto: udp | ip: 10.0.2.2   | port: 123  | expect: none
+  + route
+    + service LOG   | + child log_forwarder
+    + service Nic   | + child nic_router
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service RM    | + parent
+-
+}
+
+# test servers and certificates; the endpoint's trust anchor and identity
+# go into the boot image
+svc stop
+svc init
+foreach {src dst} { ca.pem ca.pem  client.pem client_cert.pem  client.key client_key.pem } {
+	file copy -force [file join $svc_dir $src] [file join [run_dir] genode $dst]
+}
+svc rsyslog-start
+
+build_boot_image [build_artifacts]
+
+append qemu_args " -nographic "
+append_qemu_nic_args [join {
+	guestfwd=tcp:10.0.2.100:6514-cmd:cat
+	guestfwd=tcp:10.0.2.100:6515-cmd:cat
+} ","]
+
+set serial ""
+
+# wait for 'pattern' on the serial console, keeping all output in 'serial'
+proc wait_for { pattern timeout } {
+	global serial output serial_id
+	if {[info exists serial_id]} {
+		run_genode_until $pattern $timeout $serial_id
+	} else {
+		run_genode_until $pattern $timeout
+		set serial_id [output_spawn_id]
+	}
+	append serial $output
+}
+
+# wait until the chatter component logged 'count' further lines
+proc wait_lines { count } {
+	wait_for "(chatter: line \[^\\n\]*\\n.*?){$count}" [expr 30 + $count / 2]
+}
+
+proc expect_serial { pattern } {
+	global serial
+	if {![regexp $pattern $serial]} { fail "missing on serial console: $pattern" }
+}
+
+proc impostor_got_nothing { } {
+	global svc_dir
+	if {[file size [file join $svc_dir impostor.received]] != 0} {
+		fail "an impostor received log data"
+	}
+}
+
+# --- phase A: receiver up ---------------------------------------------------
+wait_for {client: (all \d+ probes ok|[^\n]*FAILED)[^\n]*\n} 150
+if {![regexp {\[init -> log_forwarder\] clock synchronised} $serial]} {
+	# the SNTP client asks again after one minute if its first request,
+	# sent while the network link was still down, got lost
+	wait_for {\[init -> log_forwarder\] clock synchronised} 100
+}
+wait_lines 30
+expect_serial {\[init -> log_forwarder\] connected to receiver}
+expect_serial {\[m4_probe\] client: probe receiver ok \(connect\)}
+expect_serial {\[m4_probe\] client: probe other_port ok \(none\)}
+expect_serial {\[m4_probe\] client: probe other_address ok \(none\)}
+expect_serial {\[m4_probe\] client: probe ntp_from_logs ok \(none\)}
+expect_serial {\[m4_probe\] client: all 4 probes ok}
+expect_serial {\[init -> nic_router\] \[logs\] drop packet \(unroutable\)}
+
+# --- phase B: receiver stopped ----------------------------------------------
+svc rsyslog-stop
+wait_for {\[init -> log_forwarder\] receiver down: receiver unreachable} 30
+wait_lines 120
+
+# --- phase C: impostors -----------------------------------------------------
+svc impostor-start rogue
+wait_for {\[init -> log_forwarder\] receiver down: server certificate rejected \([^\n]*\)} 30
+if {[regexp {rejected \(Hostname mismatch\)} $output]} { fail "rogue CA not detected" }
+svc impostor-stop
+impostor_got_nothing
+wait_for {\[init -> log_forwarder\] receiver down: receiver unreachable} 30
+
+svc impostor-start wrongname
+wait_for {\[init -> log_forwarder\] receiver down: server certificate rejected \(Hostname mismatch\)} 30
+svc impostor-stop
+impostor_got_nothing
+
+# --- phase D: receiver back -------------------------------------------------
+set last_line_before_return [lindex [regexp -all -inline {chatter: line \d+} $serial] end]
+regexp {\d+} $last_line_before_return last_line_before_return
+
+svc rsyslog-start
+wait_for {\[init -> log_forwarder\] connected to receiver} 30
+wait_lines 30
+set stopped_at [clock seconds]
+after 2000
+svc stop
+
+if {[regexp {FAILED} $serial]} { fail "a component reported FAILED" }
+
+# --- what the receiver got --------------------------------------------------
+set fh [open [file join $svc_dir received.log] r]
+set received [read $fh]
+close $fh
+
+set header {<1\d\d>1 (-|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z) endpoint-01 }
+
+# every received line is one of our messages: nothing forged, nothing split
+foreach line [split [string trimright $received "\n"] "\n"] {
+	if {![regexp "^$header" $line]} { fail "foreign line at receiver: $line" }
+	if {[regexp {[\x00-\x1f\x7f]} $line]} { fail "control character at receiver: $line" }
+}
+
+proc expect_received { what pattern } {
+	global received
+	if {![regexp -line $pattern $received]} { fail "receiver lacks $what: $pattern" }
+}
+
+foreach app { acpi pc_nic sntp_client m4_chatter m4_probe log_forwarder } {
+	expect_received "a line from $app" "^$header$app - - "
+}
+expect_received "an unsynchronised line" \
+	{^<1\d\d>1 - endpoint-01 \S+ - - \[timeQuality tzKnown="1" isSynced="0"\]}
+expect_received "a synchronised line" \
+	{^<1\d\d>1 \d{4}\S+Z endpoint-01 m4_chatter - - \[timeQuality tzKnown="1" isSynced="1"\]\[meta sequenceId="\d+" sysUpTime="\d+"\] chatter: line \d+$}
+expect_received "an error-severity line"   {^<131>1 .* m4_chatter .*\] Error: chatter: line \d+ \(error\)$}
+expect_received "a warning-severity line"  {^<132>1 .* m4_chatter .*\] Warning: chatter: line \d+ \(warning\)$}
+expect_received "the escape-stripped line" {^<134>1 .* m4_chatter .*\] chatter: inject red$}
+expect_received "the forgery as plain text" \
+	{^<134>1 .* m4_chatter .*\] <0>1 2000-01-01T00:00:00Z evil kernel - - - forged$}
+expect_received "the drop report" \
+	{^<132>1 .* log_forwarder .*\] dropped \d+ log lines \(ring buffer full\)$}
+
+# the endpoint's clock agrees with the host's: the newest timestamp at the
+# receiver against the host's time when the receiver was stopped
+if {![regexp -line {^<1\d\d>1 \d{4}\S+Z endpoint-01 log_forwarder .* clock synchronised$} $received]} {
+	fail "receiver lacks the clock synchronisation message"
+}
+set newest [lindex [regexp -all -inline -line {^<1\d\d>1 (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)\.\d{3}Z } $received] end]
+set skew [expr abs($stopped_at - [clock scan $newest -format {%Y-%m-%dT%H:%M:%S} -gmt 1])]
+if {$skew > 30} { fail "endpoint time is $skew s away from host time" }
+
+# lines logged after the outage arrived, lines from the outage were dropped
+set max_line 0
+set count    0
+foreach {-> n} [regexp -all -inline -line {m4_chatter .*\] (?:Error: |Warning: )?chatter: line (\d+)} $received] {
+	incr count
+	if {$n > $max_line} { set max_line $n }
+}
+if {$max_line <= $last_line_before_return} { fail "no chatter line from after the outage arrived" }
+if {$count >= $max_line} { fail "no chatter line was dropped during the outage" }
+
+puts "receiver got $count of $max_line chatter lines; endpoint clock within $skew s of the host"
+puts "M4 passed"

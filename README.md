@@ -14,6 +14,7 @@ evaluated seL4 Microkit first and then moved to Genode.
 | M1: isolation demonstrated in QEMU | Passing |
 | M2: same image on the M920q | Not started (hardware not yet bought) |
 | M3: network driver, default-deny routing, lwIP client | Passing in QEMU; not yet run on the M920q |
+| M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers; not yet run against the operator's servers |
 
 ## Quick start
 
@@ -23,21 +24,25 @@ Genode toolchain into `/usr/local/genode`. Packages:
 ```sh
 sudo apt-get install git curl wget make expect xorriso qemu-system-x86 \
     clang-tools tcl libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 \
-    libxml2-utils flex bison rpcsvc-proto libelf-dev libssl-dev bc
+    libxml2-utils flex bison rpcsvc-proto libelf-dev libssl-dev bc \
+    g++ openssl rsyslog rsyslog-gnutls chrony
 ```
 
 The second line of packages serves the toolchain; the third is needed to
 prepare Genode's C library and to configure the Linux sources the network
-driver is built from.
+driver is built from. The fourth serves `make test` and the test servers of
+`make m4`.
 
 ```sh
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make m3        # the same for M3
+make m4        # the same for M4; starts a test rsyslog and, with sudo, a test NTP server
+make test      # host-side unit tests with sanitisers
 make analyze   # Clang static analyser over own components
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 
-Each test target exits 0 and prints `M1 passed` or `M3 passed` when the test
+Each test target exits 0 and prints `M1 passed`, `M3 passed` or `M4 passed` when the test
 succeeds. The first run downloads about 160 MB of Linux sources and builds
 the network driver, which takes several minutes.
 
@@ -76,6 +81,21 @@ without a reply shows a drop by the router rather than a missing peer. The
 scenario and its pass criteria are in
 [`repos/endpoint/run/m3.run`](repos/endpoint/run/m3.run). As in M1, init's
 configuration has no default route.
+
+## What M4 shows
+
+`log_forwarder`, a component of this project, receives the log output of
+the other components and sends it as RFC 5424 syslog over TLS 1.3 to one
+receiver, authenticating it against a pinned CA and presenting a client
+certificate. Genode's `sntp_client` supplies the time. The NIC router
+allows exactly two outbound flows: the forwarder to the log receiver and
+the SNTP client to the time server.
+
+The test stops the receiver, puts two impostors in its place and brings it
+back, and checks that components keep running, that the impostors are
+refused and get no data, and that the number of lines lost during the
+outage is reported. Design, configuration and the receiver-side rsyslog
+setup are in [`docs/log-forwarder.md`](docs/log-forwarder.md).
 
 ## Layout
 

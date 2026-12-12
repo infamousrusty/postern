@@ -7,11 +7,12 @@
  * M3 client: the one component with a network session. It runs the probes
  * listed in its configuration, each a TCP connection or a UDP datagram to
  * one address and port, and compares what happened with what the
- * configuration says must happen ("reply" or "none"). The probe that expects
- * a reply runs first, so the forbidden probes run only once the network is
- * known to work. Behind every probed
- * address and port an echo service listens, so a probe without a reply
- * shows that the NIC router dropped the traffic, not that nobody answered.
+ * configuration says must happen: "reply" (the payload was echoed), "connect"
+ * (a TCP connection without an echo) or "none". The probe that expects an
+ * answer runs first, so the forbidden probes run only once the network is
+ * known to work. Behind every forbidden TCP destination an echo service
+ * listens, so a probe without an answer shows that the NIC router dropped
+ * the traffic, not that nobody answered.
  */
 
 #include <base/attached_rom_dataspace.h>
@@ -31,7 +32,13 @@ namespace M3_client {
 
 	using Name = Genode::String<32>;
 
-	enum class Outcome { REPLY, NONE, ERROR };
+	/*
+	 * REPLY:     the echoed payload came back
+	 * CONNECTED: a TCP connection was established, but nothing was echoed
+	 * NONE:      no connection and no reply within the time bound
+	 * SENT:      internal, the payload left and the echo is awaited
+	 */
+	enum class Outcome { REPLY, CONNECTED, NONE, SENT, ERROR };
 
 	struct Probe;
 	struct Main;
@@ -47,8 +54,11 @@ namespace M3_client {
 		switch (outcome) {
 		case Outcome::REPLY:
 			return "reply";
+		case Outcome::CONNECTED:
+			return "connect";
 		case Outcome::NONE:
 			return "none";
+		case Outcome::SENT:
 		case Outcome::ERROR:
 			break;
 		}
@@ -71,6 +81,8 @@ struct M3_client::Probe
 		Name const value = node.attribute_value("expect", Name());
 		if (value == "reply")
 			return Outcome::REPLY;
+		if (value == "connect")
+			return Outcome::CONNECTED;
 		if (value == "none")
 			return Outcome::NONE;
 		return Outcome::ERROR;
@@ -131,7 +143,7 @@ struct M3_client::Probe
 	}
 
 	/*
-	 * Connect and send the payload over TCP. Returns REPLY when the payload
+	 * Connect and send the payload over TCP. Returns SENT when the payload
 	 * was sent, NONE when the peer did not accept the connection within the
 	 * bound, ERROR on a local failure.
 	 */
@@ -152,15 +164,15 @@ struct M3_client::Probe
 
 		if (send(fd, PAYLOAD, PAYLOAD_LEN, 0) != (ssize_t)PAYLOAD_LEN)
 			return Outcome::ERROR;
-		return Outcome::REPLY;
+		return Outcome::SENT;
 	}
 
-	/* send the payload over UDP, REPLY when sent, ERROR otherwise */
+	/* send the payload over UDP, SENT on success, ERROR otherwise */
 	static Outcome _send_udp(int const fd, sockaddr const &sa, socklen_t const sa_len)
 	{
 		if (sendto(fd, PAYLOAD, PAYLOAD_LEN, 0, &sa, sa_len) != (ssize_t)PAYLOAD_LEN)
 			return Outcome::ERROR;
-		return Outcome::REPLY;
+		return Outcome::SENT;
 	}
 
 	Outcome _exchange(int const fd, sockaddr_in const &dst) const
@@ -171,10 +183,13 @@ struct M3_client::Probe
 		sockaddr const &sa = reinterpret_cast<sockaddr const &>(dst);
 
 		Outcome const sent = tcp ? _send_tcp(fd, sa, sizeof(dst)) : _send_udp(fd, sa, sizeof(dst));
-		if (sent != Outcome::REPLY)
+		if (sent != Outcome::SENT)
 			return sent;
 
-		return _echoed(fd) ? Outcome::REPLY : Outcome::NONE;
+		if (_echoed(fd))
+			return Outcome::REPLY;
+
+		return tcp ? Outcome::CONNECTED : Outcome::NONE;
 	}
 
 	Outcome _run_once() const
@@ -198,8 +213,8 @@ struct M3_client::Probe
 	}
 
 	/*
-	 * Repeat until a reply arrives, at most 'attempts' times. Probes that
-	 * expect a reply use several attempts to wait for the network driver
+	 * Repeat until anything answers, at most 'attempts' times. Probes that
+	 * expect an answer use several attempts to wait for the network driver
 	 * to bring the link up.
 	 */
 	Outcome run() const
