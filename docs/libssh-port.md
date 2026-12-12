@@ -105,6 +105,17 @@ the pass criteria listed there, the work on the port established:
   own time bound closes the connection. A server therefore needs that
   bound.
 
+## Audit findings against the pinned version
+
+The first dependency audit of libssh 0.12.2 reported six CVEs, one of
+them rated high. All six are fixed in the pinned source: upstream's
+changelog lists them under 0.12.1 and 0.12.2, and the fixing commits are
+ancestors of the pinned commit. The database records carry no fixed
+version, so the scanner matches any libssh. The high finding has an
+expiring entry in the exception register ([CI controls](ci.md), EX-4);
+the others are reported without gating. A match of this kind is checked
+against the Git history before it is excepted, never assumed.
+
 ## Moving to a new libssh release
 
 libssh publishes security releases a few times a year. The dependency
