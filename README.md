@@ -22,7 +22,8 @@ Genode toolchain into `/usr/local/genode`. Packages:
 
 ```sh
 sudo apt-get install git curl make expect xorriso qemu-system-x86 \
-    clang-tools libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils
+    clang-tools tcl libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 \
+    libxml2-utils
 ```
 
 ```sh
