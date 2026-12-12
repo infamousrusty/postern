@@ -85,7 +85,7 @@ public:
 	bool synced() const { return _synced; }
 
 	/* a record stamped with the current time; 'app' must be sanitised */
-	Logfwd::Record stamped(char const *app)
+	Logfwd::Record stamped(Logfwd::App const &app)
 	{
 		Logfwd::Record r {};
 		r.sequence = _sequence++;
@@ -97,14 +97,14 @@ public:
 	}
 
 	/* split untrusted text into lines and store each as one record */
-	void add_text(char const *app, char const *text, size_t const len)
+	void add_text(Logfwd::App const &app, Logfwd::View const &text)
 	{
 		size_t pos = 0;
 
 		/* each round consumes at least one byte */
-		for (size_t i = 0; i < len && pos < len && text[pos] != 0; i++) {
+		for (size_t i = 0; i < text.size() && pos < text.size() && text.at(pos) != 0; i++) {
 			Logfwd::Record r = stamped(app);
-			pos += Logfwd::sanitise_line(text + pos, len - pos, r.msg);
+			pos = Logfwd::sanitise_line(text, pos, r.msg);
 			if (r.msg[0] == 0)
 				continue;
 
@@ -112,7 +112,7 @@ public:
 			_ring.push(r);
 
 			if (_echo)
-				log("[", app, "] ", Cstring(r.msg));
+				log("[", Cstring(app), "] ", Cstring(r.msg));
 		}
 	}
 
@@ -124,13 +124,13 @@ class Log_forwarder::Session_component : public Rpc_object<Log_session>
 {
 private:
 	Buffer &_buffer;
-	char _app[Logfwd::APP_MAX + 1] {};
+	Logfwd::App _app {};
 
 public:
 	Session_component(Session_label const &label, Buffer &buffer)
 	: _buffer(buffer)
 	{
-		Logfwd::sanitise_app(label.string(), _app);
+		Logfwd::sanitise_app(Logfwd::View(label.string(), label.length()), _app);
 	}
 
 	void write(String const &text) override
@@ -138,7 +138,7 @@ public:
 		if (!text.valid_string())
 			return;
 
-		_buffer.add_text(_app, text.string(), text.size());
+		_buffer.add_text(_app, Logfwd::View(text.string(), text.size()));
 	}
 };
 
@@ -177,7 +177,7 @@ struct Log_forwarder::Main
 
 	Node const _config { _config_rom.node() };
 
-	Text const _hostname { _config.attribute_value("hostname", Text("-")) };
+	Text const _hostname_attr { _config.attribute_value("hostname", Text("-")) };
 	Text const _dst_ip { _config.attribute_value("dst_ip", Text()) };
 	Text const _server_name { _config.attribute_value("server_name", Text()) };
 	unsigned const _dst_port { _config.attribute_value("dst_port", 6514u) };
@@ -195,7 +195,10 @@ struct Log_forwarder::Main
 	Constructible<Tls_link> _link {};
 
 	/* frame being sent; kept until the link reports DONE */
-	char _frame[Logfwd::FRAME_MAX] {};
+	Logfwd::Host _hostname {};
+	Logfwd::App const _own_app { "log_forwarder" };
+
+	Logfwd::Frame _frame {};
 	size_t _frame_len = 0;
 	bool _frame_is_report = false; /* drop report, not a ring record */
 	uint64_t _frame_ref = 0; /* record sequence or drop count */
@@ -212,10 +215,11 @@ struct Log_forwarder::Main
 	static Tls_link::Pem _pem(Attached_rom_dataspace const &rom)
 	{
 		char const *start = rom.local_addr<char const>();
+		Logfwd::View const text(start, rom.size());
 		size_t len = 0;
 
 		/* length of the text, bounded by the size of the ROM module */
-		for (; len < rom.size() && start[len] != 0; len++)
+		for (; len < text.size() && text.at(len) != 0; len++)
 			;
 
 		return { start, len };
@@ -226,7 +230,7 @@ struct Log_forwarder::Main
 	{
 		Genode::String<Logfwd::MSG_MAX> const msg(args...);
 
-		Logfwd::Record r = _buffer.stamped("log_forwarder");
+		Logfwd::Record r = _buffer.stamped(_own_app);
 		r.severity = severity;
 		copy_cstring(r.msg, msg.string(), sizeof(r.msg));
 		_buffer.ring().push(r);
@@ -261,7 +265,7 @@ struct Log_forwarder::Main
 		Logfwd::Ring<RING_CAPACITY> &ring = _buffer.ring();
 
 		if (ring.dropped() > 0) {
-			Logfwd::Record r = _buffer.stamped("log_forwarder");
+			Logfwd::Record r = _buffer.stamped(_own_app);
 			r.severity = Logfwd::SEV_WARNING;
 			Genode::String<Logfwd::MSG_MAX> const msg("dropped ", ring.dropped(),
 			                                          " log lines (ring buffer full)");
@@ -269,7 +273,7 @@ struct Log_forwarder::Main
 
 			_frame_is_report = true;
 			_frame_ref = ring.dropped();
-			_frame_len = Logfwd::frame(_frame, r, _facility, _hostname.string());
+			_frame_len = Logfwd::frame(_frame, r, _facility, _hostname);
 			return _frame_len > 0;
 		}
 		if (ring.empty())
@@ -277,7 +281,7 @@ struct Log_forwarder::Main
 
 		_frame_is_report = false;
 		_frame_ref = ring.oldest().sequence;
-		_frame_len = Logfwd::frame(_frame, ring.oldest(), _facility, _hostname.string());
+		_frame_len = Logfwd::frame(_frame, ring.oldest(), _facility, _hostname);
 		if (_frame_len == 0)
 			ring.pop_if(_frame_ref); /* cannot be framed, discard */
 		return _frame_len > 0;
@@ -354,6 +358,7 @@ struct Log_forwarder::Main
 	Main(Libc::Env &env)
 	: _env(env)
 	{
+		copy_cstring(_hostname, _hostname_attr.string(), sizeof(_hostname));
 		_rtc_rom.sigh(_rtc_handler);
 		_handle_rtc();
 
@@ -378,5 +383,6 @@ struct Log_forwarder::Main
 
 void Libc::Component::construct(Libc::Env &env)
 {
-	static Log_forwarder::Main main(env);
+	/* not const: the object's signal handlers modify it after construction */
+	static Log_forwarder::Main main(env); // NOLINT(misc-const-correctness)
 }

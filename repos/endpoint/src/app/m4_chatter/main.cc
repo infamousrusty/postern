@@ -57,5 +57,6 @@ struct M4_chatter::Main
 
 void Component::construct(Genode::Env &env)
 {
-	static M4_chatter::Main main(env);
+	/* not const: the timeout handler modifies the object after construction */
+	static M4_chatter::Main main(env); // NOLINT(misc-const-correctness)
 }

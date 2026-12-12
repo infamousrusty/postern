@@ -31,8 +31,9 @@ static void check(bool const ok, char const *what)
 
 static std::string framed(Record const &r)
 {
-	char buf[FRAME_MAX];
-	size_t const len = frame(buf, r, 16, "endpoint-01");
+	Frame buf {};
+	Host const host { "endpoint-01" };
+	size_t const len = frame(buf, r, 16, host);
 	return std::string(buf, len);
 }
 
@@ -41,8 +42,8 @@ static Record record(char const *app, char const *raw)
 	Record r {};
 	r.sequence = 41;
 	r.uptime_ms = 12345;
-	sanitise_app(app, r.app);
-	sanitise_line(raw, std::strlen(raw), r.msg);
+	sanitise_app(View(app, std::strlen(app)), r.app);
+	sanitise_line(View(raw, std::strlen(raw)), 0, r.msg);
 	r.severity = severity_of(r.msg);
 	return r;
 }
@@ -73,7 +74,7 @@ static void test_civil_time()
 static void test_ring()
 {
 	Ring<4> ring;
-	check(ring.empty() && ring.dropped() == 0, "new ring is empty");
+	check(ring.empty() && ring.dropped() == 0, "a ring starts empty");
 
 	for (unsigned i = 0; i < 7; i++) {
 		Record r {};
@@ -104,31 +105,36 @@ static void test_ring()
 
 static void test_sanitise()
 {
-	char msg[MSG_MAX + 1];
+	Msg msg {};
 
 	char const raw[] = "\033[31mError: disk \x01\xff on fire\033[0m\nsecond";
-	size_t const used = sanitise_line(raw, sizeof(raw) - 1, msg);
+	size_t const used = sanitise_line(View(raw, sizeof(raw) - 1), 0, msg);
 	check(std::strcmp(msg, "Error: disk ?? on fire") == 0,
 	      "escapes stripped, control bytes replaced");
 	check(std::strcmp(raw + used, "second") == 0, "stops after the line break");
 	check(severity_of(msg) == SEV_ERROR, "error prefix gives error severity");
-	check(severity_of("Warning: x") == SEV_WARNING, "warning prefix gives warning severity");
-	check(severity_of("Errors: none") == SEV_INFO, "other text is informational");
+	Msg const warning { "Warning: x" };
+	Msg const other { "Errors: none" };
+	check(severity_of(warning) == SEV_WARNING, "warning prefix gives warning severity");
+	check(severity_of(other) == SEV_INFO, "other text is informational");
 
 	std::string const big(1000, 'x');
-	check(sanitise_line(big.c_str(), big.size(), msg) == big.size(), "long line consumed whole");
+	check(sanitise_line(View(big.c_str(), big.size()), 0, msg) == big.size(),
+	      "long line consumed whole");
 	check(std::strlen(msg) == MSG_MAX, "long line truncated to the maximum");
 
 	char const unterminated[] = { 'a', 'b', 'c' };
-	sanitise_line(unterminated, sizeof(unterminated), msg);
+	sanitise_line(View(unterminated, sizeof(unterminated)), 0, msg);
 	check(std::strcmp(msg, "abc") == 0, "length bound respected without terminator");
 
-	char app[APP_MAX + 1];
-	sanitise_app("init -> foo\nbar", app);
+	App app {};
+	char const label[] = "init -> foo\nbar";
+	sanitise_app(View(label, sizeof(label) - 1), app);
 	check(std::strcmp(app, "init_->_foo_bar") == 0, "label becomes a valid APP-NAME");
-	sanitise_app("", app);
+	sanitise_app(View("", 0), app);
 	check(std::strcmp(app, "-") == 0, "empty label becomes the nil value");
-	sanitise_app(std::string(200, 'a').c_str(), app);
+	std::string const long_label(200, 'a');
+	sanitise_app(View(long_label.c_str(), long_label.size()), app);
 	check(std::strlen(app) == APP_MAX, "label truncated to 48 characters");
 }
 
@@ -165,9 +171,9 @@ static void test_frame()
 	big.synced = true;
 	std::memset(big.app, 'a', APP_MAX);
 	std::memset(big.msg, 'm', MSG_MAX);
-	char host[HOST_MAX + 1] {};
+	Host host {};
 	std::memset(host, 'h', HOST_MAX);
-	char buf[FRAME_MAX];
+	Frame buf {};
 	size_t const len = frame(buf, big, 23, host);
 	check(len > 0 && len <= FRAME_MAX, "largest possible frame fits the buffer");
 }

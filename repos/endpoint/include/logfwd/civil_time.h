@@ -44,7 +44,7 @@ namespace Logfwd {
 		/* 719468 days lie between 0000-03-01 and 1970-01-01 */
 		uint64_t const days = era * 146097 + doe - 719468;
 
-		return days * 86400 + c.hour * 3600u + c.minute * 60u + c.second;
+		return days * 86400 + (uint64_t)c.hour * 3600 + (uint64_t)c.minute * 60 + c.second;
 	}
 
 	/* UTC calendar time for seconds since the epoch */

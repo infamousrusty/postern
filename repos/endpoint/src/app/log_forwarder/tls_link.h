@@ -55,7 +55,7 @@ public:
 	enum class Fault { NONE, SETUP, UNREACHABLE, TIMEOUT, TLS, UNTRUSTED, CLOSED };
 
 private:
-	static constexpr uint64_t ATTEMPT_TIMEOUT_MS = 10 * 1000;
+	static constexpr uint64_t ATTEMPT_TIMEOUT_MS = 10000;
 
 	Config const _config;
 

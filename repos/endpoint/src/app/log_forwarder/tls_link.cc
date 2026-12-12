@@ -20,11 +20,14 @@
 
 using namespace Log_forwarder;
 
+static constexpr size_t MAX_PEM_BYTES = 65536;
+static constexpr size_t MAX_SEND_BYTES = 16384;
+
 
 /* parse one PEM object from memory with 'read_fn', null on failure */
 template<typename T, typename FN> static T *pem_object(Tls_link::Pem const &pem, FN const &read_fn)
 {
-	if (pem.len == 0 || pem.len > 64 * 1024)
+	if (pem.len == 0 || pem.len > MAX_PEM_BYTES)
 		return nullptr;
 
 	BIO *bio = BIO_new_mem_buf(pem.start, (int)pem.len);
@@ -54,8 +57,11 @@ static bool pin_ca(SSL_CTX *ctx, Tls_link::Pem const &pem)
 
 
 /* load the client certificate and its private key */
-static bool load_identity(SSL_CTX *ctx, Tls_link::Pem const &cert_pem, Tls_link::Pem const &key_pem)
+static bool load_identity(SSL_CTX *ctx, Tls_link::Config const &config)
 {
+	Tls_link::Pem const &cert_pem = config.cert;
+	Tls_link::Pem const &key_pem = config.key;
+
 	X509 *cert = pem_object<X509>(
 		cert_pem, [](BIO *bio) { return PEM_read_bio_X509(bio, nullptr, nullptr, nullptr); });
 	EVP_PKEY *key = pem_object<EVP_PKEY>(
@@ -80,7 +86,7 @@ bool Tls_link::_init_ctx()
 
 	bool const ok = SSL_CTX_set_min_proto_version(ctx, TLS1_3_VERSION) == 1 &&
 	                SSL_CTX_set_max_proto_version(ctx, TLS1_3_VERSION) == 1 &&
-	                pin_ca(ctx, _config.ca) && load_identity(ctx, _config.cert, _config.key);
+	                pin_ca(ctx, _config.ca) && load_identity(ctx, _config);
 	if (!ok) {
 		SSL_CTX_free(ctx);
 		return false;
@@ -253,7 +259,7 @@ void Tls_link::poll(uint64_t const now_ms)
 
 Tls_link::Send Tls_link::send(char const *data, size_t const len)
 {
-	if (_state != State::READY || len == 0 || len > 16 * 1024)
+	if (_state != State::READY || len == 0 || len > MAX_SEND_BYTES)
 		return Send::FAILED;
 
 	int const ret = SSL_write(_ssl, data, (int)len);
