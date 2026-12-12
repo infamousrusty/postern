@@ -18,7 +18,8 @@ tests themselves.
 | Source checks | Formatting, lint, complexity limits, coding-rule checks, workflow audit, secrets | `make lint` | Built |
 | Documentation checks | Indexes, decision records, links | `make docs-check` | Built |
 | Unit tests on the host | Logic that does not depend on Genode: syslog formatting, line sanitising, ring buffer, calendar arithmetic. Built with the address and undefined-behaviour sanitisers | `make test` | Built for the log forwarder |
-| Fuzzing | Parsers and session interfaces | | Planned |
+| Coverage | Line and branch coverage of that logic by the unit tests, with floors that fail the check when untested code is added | `make coverage` | Built for the log forwarder |
+| Fuzzing | The same logic under libFuzzer with sanitisers. Each input is checked against properties: sanitised text is printable ASCII, a frame matches its RFC 5425 octet count, calendar conversion round-trips. The committed corpus in `repos/endpoint/test/fuzz/corpus` is the regression set | `make fuzz` | Built for the log forwarder. Session interfaces planned |
 | Hardware | The same scenarios on the M920q | | Planned (milestone M2) |
 
 ## How a scenario test works
@@ -142,9 +143,9 @@ Each gap has an entry in the [limitations register](../limitations.md).
   with ECDSA certificates against rsyslog and OpenSSL's test server. They
   say nothing about its resistance to malformed input or timing attacks
   (entry 15).
-- Unit tests cover the log forwarder's pure logic only. There is no
-  fuzzing and no coverage measurement yet ([CI controls](../ci.md),
-  pipeline stages 08 and 12).
+- Unit tests, coverage and fuzzing reach the log forwarder's pure logic
+  only. Component glue, session handling and the TLS link have no coverage
+  figure and are not fuzzed ([CI controls](../ci.md), residual risk R10).
 
 ## Planned scenarios
 
