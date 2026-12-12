@@ -137,6 +137,21 @@ a component that logs to it before it runs would block
 project's own port of OpenSSL 3.5
 ([ADR-0017](../adr/0017-own-port-of-openssl-3-5-for-tls.md)).
 
+### Built: SSH login scenario (libssh port)
+
+The scenario proves the SSH library before the console bridge is built on
+it ([ADR-0018](../adr/0018-ssh-on-own-libssh-port-for-the-console.md),
+[libssh port](../libssh-port.md)). The driver chain is the same as in M3.
+
+| Component | Origin | Role | Routed to |
+| --- | --- | --- | --- |
+| `ssh_login_test` | Own, with lwIP, the C library, libssh 0.12 and `libcrypto` of OpenSSL 3.5 (own ports) | Test server. Accepts SSH connections one after the other, authenticates the client's public key against the keys in the image, opens one session channel, greets and echoes. Holds the host key. Refuses passwords, exec, subsystems and forwarding | `Nic` at `nic_router` (domain `console`), `Timer`, LOG at the parent |
+| `nic_router` | Genode | Forwards TCP port 22 of the uplink to the server's domain. That domain has no rule towards the uplink, so the server cannot open a connection | `Timer`, LOG at the parent |
+| `acpi`, `pci_decode`, `platform`, `pc_nic` | Genode | As in M3 | As in M3 |
+
+The test server is not the console bridge: no device is attached, the user
+name selects nothing, and its limits are test values.
+
 ### Planned: console server (M5)
 
 | Component | Origin | Role | Milestone |
@@ -174,7 +189,7 @@ Flows of the console server:
 | --- | --- | --- | --- |
 | Outbound | UDP 123 to the time server | `sntp_client`, router domain `time` | Built in QEMU (M4) |
 | Outbound | TCP 6514 (syslog over TLS) to the log receiver | `log_forwarder`, router domain `logs` | Built in QEMU (M4) |
-| Inbound | One TCP port for the operator's console session, SSH | Console bridge | Planned (M5) |
+| Inbound | One TCP port for the operator's console session, SSH | Console bridge | Planned (M5). The SSH library and an inbound port forward are built and tested in QEMU with a test server |
 
 ## Data flows
 

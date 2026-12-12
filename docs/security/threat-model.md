@@ -125,7 +125,7 @@ bounds what a compromise yields.
 | T6 | An attacker on the path impersonates the log receiver, or reads or alters logs in transit | TLS 1.3 with the receiver's CA pinned in the image and a client certificate | Tested in QEMU (M4): two impostor receivers are refused and get no data |
 | T7 | A vulnerability in the TLS library is exploited by a peer | Outbound only, to one pinned address, behind the router. The library is OpenSSL 3.5 from the project's own port, with a reduced feature set, tracked by the dependency audit ([ADR-0017](../adr/0017-own-port-of-openssl-3-5-for-tls.md)) | Built (M4). Residual risk: the port is maintained by hand, and the library shares the forwarder's address space with the client key (limitations 15, 23) |
 | T8 | An attacker on the path forges SNTP answers and sets the clock | The router admits UDP 123 to the one internal server only. No trust decision uses the clock; TLS peers are pinned | Built (M4). Wrong log timestamps remain possible and are accepted ([ADR-0012](../adr/0012-sntp-from-internal-time-server.md)) |
-| T9 | An attacker connects to the console bridge without authorisation, or attacks its SSH server before authentication | One inbound port; SSH with public-key authentication only and every unneeded protocol feature refused; the bridge is a confined component that holds only that port and the devices' terminal sessions. The SSH library is an own port of libssh 0.12, about 74,000 to 112,000 lines that parse unauthenticated input; a memory-safety defect there is contained by the component boundary, not prevented ([ADR-0018](../adr/0018-ssh-on-own-libssh-port-for-the-console.md)) | Planned (M5) |
+| T9 | An attacker connects to the console bridge without authorisation, or attacks its SSH server before authentication | One inbound port; SSH with public-key authentication only and every unneeded protocol feature refused; the bridge is a confined component that holds only that port and the devices' terminal sessions. The SSH library is an own port of libssh 0.12, about 74,000 to 112,000 lines that parse unauthenticated input; a memory-safety defect there is contained by the component boundary, not prevented ([ADR-0018](../adr/0018-ssh-on-own-libssh-port-for-the-console.md)) | Planned (M5). The port is built and a test server shows logins by public key and the refusals in QEMU ([testing](../testing/README.md)); the bridge is not built |
 | T10 | Traffic flood exhausts the endpoint | Per-component memory quotas bound memory. No rate limiting and no CPU budgets are configured | Open |
 
 ### Attached devices (B4, B5)
@@ -213,10 +213,11 @@ revisited, is the [limitations register](../limitations.md).
 ## Open items
 
 1. Confirm the loss list and the assets with the maintainer.
-2. Port libssh for the console bridge (T9, ADR-0018). Before it serves an
-   inbound port: review the timing behaviour of the OpenSSL port without
-   assembler code (limitation 15), settle the OpenSSL features libssh
-   needs, and fix the SSH algorithm list and connection limits.
+2. Build the console bridge on the libssh port (T9, ADR-0018). The port
+   exists and needs no further OpenSSL features (ADR-0019). Before the
+   bridge serves an inbound port: review the timing behaviour of the
+   OpenSSL port without assembler code (limitation 15), and fix the SSH
+   algorithm list and connection limits (limitation 28).
 3. Show that the SSH server enforces the user-presence flag of FIDO2 keys,
    and design the behaviour of concurrent sessions to one device (T14).
 4. Decide how per-device keys enter a build and how they are protected at

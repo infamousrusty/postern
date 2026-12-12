@@ -32,7 +32,7 @@ jobs:
           sudo apt-get install -y -q expect xorriso qemu-system-x86 clang-tools clang-tidy tcl \
             libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils \
             wget flex bison rpcsvc-proto libelf-dev libssl-dev bc \
-            g++ openssl rsyslog rsyslog-gnutls chrony
+            g++ openssl rsyslog rsyslog-gnutls chrony openssh-client
       - name: Host unit tests
         run: make test
       - name: Build and run M1 in QEMU
@@ -41,6 +41,8 @@ jobs:
         run: make m3
       - name: Build and run M4 in QEMU
         run: make m4
+      - name: Build and run the SSH login scenario in QEMU
+        run: make ssh-login
       - name: Static analysis
         run: make analyze
       - name: clang-tidy

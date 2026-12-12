@@ -32,6 +32,16 @@ check_source() {
 		# *.hash: a Genode port hash file holds the hash and nothing else
 		LICENSE | *.json | *.txt | *.md | *.hash | .gitignore | .editorconfig | .github/CODEOWNERS) ;;
 		*/fuzz/corpus/*) continue ;; # fuzz inputs are arbitrary bytes
+		# A patch to a ported library carries that library's licence, so
+		# that it can be offered upstream. Unchanged lines of a patch end
+		# in the blank that marks them, so the whitespace checks are skipped.
+		*.patch)
+			if ! grep -q 'SPDX-License-Identifier: ' < <(head -n 5 "$file"); then
+				echo "$file: missing SPDX-License-Identifier in first 5 lines" >&2
+				status=1
+			fi
+			continue
+			;;
 		*)
 			if ! grep -q 'SPDX-License-Identifier: AGPL-3.0-only' < <(head -n 5 "$file"); then
 				echo "$file: missing SPDX-License-Identifier in first 5 lines" >&2

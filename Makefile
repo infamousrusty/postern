@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-.PHONY: setup m1 m3 m4 test coverage fuzz analyze tidy lint format clean
+.PHONY: setup m1 m3 m4 ssh-login test coverage fuzz analyze tidy lint format clean
 
 setup:
 	tool/setup.sh
@@ -16,6 +16,11 @@ m3: setup
 # rsyslog and, through sudo, a test NTP server on this machine
 m4: setup
 	tool/run.sh m4
+
+# SSH login against the libssh port: logins and refusals from the OpenSSH
+# client on this machine; makes throwaway keys under work/
+ssh-login: setup
+	tool/run.sh ssh_login
 
 # Host-side unit tests of the Genode-independent logic, with sanitisers
 test:

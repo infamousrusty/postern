@@ -40,6 +40,7 @@ records have their own index in [adr/README.md](adr/README.md).
 | Coding rules | [`coding-rules.md`](coding-rules.md) |
 | Documentation guide | [`documentation.md`](documentation.md) |
 | Hardware guide | [`hardware.md`](hardware.md) |
+| libssh port | [`libssh-port.md`](libssh-port.md) |
 | Known limitations register | [`limitations.md`](limitations.md) |
 | Log forwarder and time (M4) | [`log-forwarder.md`](log-forwarder.md) |
 | Operations | [`operations.md`](operations.md) |

@@ -13,7 +13,7 @@ guide explains what the commands do and how to change things safely.
   [CONTRIBUTING](../CONTRIBUTING.md#before-opening-a-pull-request).
 - `sudo` rights once: the Genode toolchain unpacks to `/usr/local/genode`.
 - Outbound HTTPS on the first run to `codeberg.org`, `genode.org`,
-  `github.com` and `cdn.kernel.org` (sources), and to `github.com`,
+  `github.com`, `gitlab.com` and `cdn.kernel.org` (sources), and to `github.com`,
   `pypi.org` and `registry.npmjs.org` for the lint tools. Later runs work
   offline.
 - A few gigabytes of disk under `work/`. The first build of the network
@@ -31,6 +31,7 @@ software emulation.
 | `make m1` | Builds and runs the isolation scenario in QEMU |
 | `make m3` | Builds and runs the network scenario in QEMU |
 | `make m4` | Builds and runs the time and logs scenario in QEMU. Starts a test rsyslog and, through `sudo`, a test chrony on the build host |
+| `make ssh-login` | Builds and runs the SSH login scenario in QEMU. Makes throwaway keys under `work/` and connects with the OpenSSH client of the build host |
 | `make test` | Builds and runs the host-side unit tests |
 | `make coverage` | Measures line and branch coverage of the host-testable logic and checks the floors |
 | `make fuzz` | Replays the fuzz corpus, then fuzzes for `FUZZ_SECONDS` (default 60) |
@@ -43,7 +44,8 @@ software emulation.
 | `make adr TITLE="..."` | Starts a new decision record |
 | `make clean` | Removes the build directory `work/build` |
 
-A scenario target exits 0 and prints `M1 passed` or `M3 passed` on success.
+A scenario target exits 0 and prints a line ending in `passed`, such as
+`M1 passed` or `SSH login passed`, on success.
 What each scenario proves is described in [testing](testing/README.md).
 
 ## What setup does
@@ -57,8 +59,10 @@ is not committed.
    and unpacks it to `/usr/local/genode` (the one step that needs `sudo`).
 3. Prepares the third-party ports with Genode's port tool, which verifies
    each download against a hash recorded in the pinned Genode commit. The
-   script then checks that each port directory carries the name pinned in
-   `pins.env`.
+   project's own ports (OpenSSL, libssh) are described in
+   `repos/endpoint/ports`; OpenSSL is a tarball verified by SHA-256,
+   libssh a Git checkout at a pinned commit. The script then checks that
+   each port directory carries the name pinned in `pins.env`.
 4. Creates the build directory `work/build` for x86-64 and adds the Genode
    repositories the scenarios need, plus this project's own repository,
    `repos/endpoint/`.
@@ -182,6 +186,10 @@ To move the OpenSSL pin (the project's own port,
 5. Run `make m4 test analyze tidy lint` and `tool/audit.sh`.
 6. Update the [platform record](platform-record.md) and limitations
    register entry 15, and open a pull request as above.
+
+To move the libssh pin (the project's own port,
+[ADR-0019](adr/0019-libssh-port-without-finite-field-diffie-hellman-and-triple-des.md)),
+follow the steps in [libssh port](libssh-port.md#moving-to-a-new-libssh-release).
 
 ## Troubleshooting
 
