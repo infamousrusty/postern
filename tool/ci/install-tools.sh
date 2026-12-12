@@ -54,7 +54,7 @@ tar -xzf "$dest/dl/grype.tar.gz" -C "$bin" grype
 python3 -m venv "$dest/venv"
 "$dest/venv/bin/pip" install --quiet --disable-pip-version-check \
 	--require-hashes --only-binary :all: -r "$root/tool/ci/requirements.txt"
-for tool in yamllint lizard zizmor semgrep; do
+for tool in yamllint lizard zizmor; do
 	ln -sf "$dest/venv/bin/$tool" "$bin/$tool"
 done
 

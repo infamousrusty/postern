@@ -34,7 +34,7 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 03 | Formatting | clang-format, shfmt | `quality.yml` / `lint` | Implemented |
 | 04 | Linting | ShellCheck, yamllint, markdownlint-cli2 | `quality.yml` / `lint` | Implemented |
 | 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE` and clang-tidy, both with the compiler flags of the real build | `ci.yml` / `build-and-test` | Implemented |
-| 05 | Static analysis | cppcheck; Lizard for complexity and function length; Semgrep and a preprocessor check for coding rules 3, 5, 8 and 9 | `quality.yml` / `lint` | Implemented |
+| 05 | Static analysis | cppcheck; Lizard for complexity and function length; textual checks for coding rules 3, 5, 8 and 9 | `quality.yml` / `lint` | Implemented |
 | 06 | Security analysis | Gitleaks over the full history | `security.yml` / `secrets` | Implemented |
 | 06 | Security analysis | CodeQL (`security-extended`) over own C++ without a build, and over the workflows | `codeql.yml` / `Analyze (c-cpp)`, `Analyze (actions)` | Implemented |
 | 07 | Dependency auditing | Dependabot for actions and lint-tool lock files; inputs pinned by commit and checksum | `dependabot.yml`, `pins.env` | Implemented |
@@ -52,10 +52,13 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`,
 `make tidy`, `tool/audit.sh`, `tool/sbom.sh`.
 
-Semgrep runs with the rules in `tool/ci/semgrep/` only. Rule packs from the
-Semgrep registry are not used: they change without review and their C++
-coverage in the community edition is thin, so they would add an unpinned
-input for little gain.
+Semgrep is not used, which deviates from the standard's priority 2 list.
+It was trialled: the community edition installs 72 Python packages, one of
+them (`mcp`, pinned exactly by Semgrep) with a high-severity advisory that
+the dependency review rejected, and its C++ parser could not tell `new T()`
+from braced initialisation. The four project rules it carried are matched
+textually in `tool/lint.sh` instead, and CodeQL covers semantic security
+analysis. Revisit if own code grows beyond what textual rules can police.
 
 ## Workflow hardening
 
@@ -120,6 +123,7 @@ in `tool/ci/cppcheck-suppressions.txt`:
 | --- | --- | --- | --- |
 | R1 | Single maintainer: no independent human review. A mistake or a compromised maintainer account can merge any change that passes the automated checks | Pull requests mandatory, required checks, no bypass for administrators, CODEOWNERS ready for a second reviewer, two-factor authentication on the account | A second maintainer joins |
 | R2 | The Genode commit, toolchain, ports and the tool binaries in `tool/ci/tools.env` are outside Dependabot's reach | Pinned by commit or SHA-256, changed only by pull request. A weekly job checks the Genode tag and opens an issue for a newer release. Tool binaries are updated by hand | A tool binary falls a major version behind |
+| R9 | Coding rules 3, 5 and 9 are matched textually, so a construct hidden behind a macro or alias would pass. Rule 8 bans such macros in own code | Review; clang-tidy covers `malloc`, `goto`, recursion and pointer arithmetic on the syntax tree | Own code outgrows textual rules |
 | R3 | Vulnerability matching covers only ports with a CPE in `tool/ci/cpe.map` (lwIP, Linux, FreeBSD libc). Genode itself, NOVA, the GRUB fork and jitterentropy have no usable identifier and are not matched | Quarterly review at each Genode release (limitation 8) | Each Genode release |
 | R4 | clang-format cannot express the Genode coding style exactly. Own code uses a clang-format style that keeps tabs and brace placement but differs from upstream Genode in detail | Style is enforced mechanically and applies to own code only | Never, unless code is contributed upstream |
 | R5 | Tcl run scripts and HID configuration have no static check | Executed in QEMU on every change | A linter becomes available |

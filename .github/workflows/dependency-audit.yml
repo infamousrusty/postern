@@ -69,7 +69,10 @@ jobs:
           persist-credentials: false
       - name: Check Genode pin against upstream
         id: pins
-        run: tool/pins-check.sh | tee -a "$GITHUB_OUTPUT"
+        run: |
+          result="$(tool/pins-check.sh)"
+          echo "$result"
+          grep '^newer=' <<<"$result" >> "$GITHUB_OUTPUT" || true
       - name: Open an issue for a newer Genode release
         if: steps.pins.outputs.newer != '' && github.event_name != 'pull_request'
         env:

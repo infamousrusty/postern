@@ -92,22 +92,36 @@ check_cppcheck() {
 		--error-exitcode=1 --quiet -I repos/endpoint/include
 }
 
-# Coding rules that no compiler or analyser check expresses.
+# Coding rules that no compiler or analyser check expresses, matched
+# textually on code lines (comment lines are skipped) of own C++ sources.
+# Rule numbers refer to docs/coding-rules.md.
 check_rules() {
-	local status=0 file hits
-	# Rules 3, 5, 9 and banned libc functions: Semgrep, local rules only,
-	# nothing is sent to or fetched from the Semgrep service.
-	semgrep scan --metrics=off --disable-version-check --error --quiet \
-		--config tool/ci/semgrep repos/endpoint || status=1
-	# Rule 8: preprocessor limited to includes and include guards.
+	local status=0 file hits rule
+	local -a rules=(
+		# rule 3: 'new' other than placement into the session quota
+		'rule 3, no dynamic allocation after construction|\bnew\b(?!\s*\(\s*md_alloc\(\)\s*\))|\bdelete\b(?!\s*;)|\b(malloc|calloc|realloc|free)\s*\('
+		'rule 5, a component never aborts silently|\b(abort|exit|_exit|quick_exit)\s*\('
+		'rule 9, no function pointers|\(\s*\*\s*[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\('
+		'banned unbounded or process-level libc function|\b(strcpy|strcat|sprintf|vsprintf|gets|system|popen|alloca|atoi|atol)\s*\('
+	)
 	while IFS= read -r file; do
+		for rule in "${rules[@]}"; do
+			hits="$(grep -nP "${rule#*|}" "$file" \
+				| grep -vP '^[0-9]+:\s*(/\*|\*|//)' || true)"
+			if [ -n "$hits" ]; then
+				echo "$file: ${rule%%|*}:" >&2
+				echo "$hits" >&2
+				status=1
+			fi
+		done
+		# Rule 8: preprocessor limited to includes and include guards.
 		hits="$(grep -nE '^[[:space:]]*#' "$file" \
 			| grep -vE '^[0-9]+:[[:space:]]*#[[:space:]]*include[[:space:]]' || true)"
 		case "$file" in
 		*.h) hits="$(grep -vE '^[0-9]+:#(ifndef|define) _[A-Z0-9_]+_H_$|^[0-9]+:#endif /\* _[A-Z0-9_]+_H_ \*/$' <<<"$hits" || true)" ;;
 		esac
 		if [ -n "$hits" ]; then
-			echo "$file: preprocessor use beyond includes and include guards (coding rule 8):" >&2
+			echo "$file: rule 8, preprocessor use beyond includes and include guards:" >&2
 			echo "$hits" >&2
 			status=1
 		fi
