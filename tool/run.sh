@@ -25,6 +25,14 @@ if [ ! -f "$root/repos/endpoint/run/$scenario.run" ]; then
 	exit 2
 fi
 
+# Scenarios with host-side test servers (tool/<scenario>-services.sh) keep
+# their state in SVC_DIR; the servers are stopped however the run ends.
+export SVC_DIR="$work/services/$scenario"
+services="$root/tool/$scenario-services.sh"
+if [ -x "$services" ]; then
+	trap '"$services" stop "$SVC_DIR" || true' EXIT
+fi
+
 make -C "$work/build" -j"$(nproc)" "run/$scenario" KERNEL="$KERNEL" BOARD="$BOARD"
 payload="$(cd "$work/build/var/run/$scenario" && find . -type f | LC_ALL=C sort \
 	| xargs sha256sum | sha256sum | cut -d' ' -f1)"

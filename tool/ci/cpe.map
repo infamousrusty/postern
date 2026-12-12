@@ -7,3 +7,4 @@
 lwip a:lwip_project:lwip
 linux o:linux:linux_kernel
 libc o:freebsd:freebsd
+openssl-minimal a:openssl:openssl

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-.PHONY: setup m1 m3 analyze tidy lint format clean
+.PHONY: setup m1 m3 m4 test analyze tidy lint format clean
 
 setup:
 	tool/setup.sh
@@ -11,6 +11,15 @@ m1: setup
 # M3: network driver, default-deny NIC router, one lwIP client
 m3: setup
 	tool/run.sh m3
+
+# M4: log forwarder (syslog over TLS 1.3) and SNTP time; starts a test
+# rsyslog and, through sudo, a test NTP server on this machine
+m4: setup
+	tool/run.sh m4
+
+# Host-side unit tests of the Genode-independent logic, with sanitisers
+test:
+	tool/host-test.sh
 
 # Clang static analyser over own components (Genode Foundations, 5.6)
 analyze: setup

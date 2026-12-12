@@ -13,6 +13,7 @@ Recorded 12 December 2026. Values are enforced by `pins.env` and
 | TCP/IP stack | lwIP 2.1.2, port `lwip-d4911a43269263cd9376b6bc3ad98d28b749b0e3` |
 | C library | Genode's libc (FreeBSD 12.0.0 sources), port `libc-4ebc50e55e231fdc56d29f68c6226901ba93620c` |
 | Entropy source of the driver environment | jitterentropy 3.4.1, port `jitterentropy-6bed43a43605b0006c7298cf4824a8214f36bb07` |
+| TLS library | OpenSSL 1.1.1w (Genode's `openssl-minimal` port), port `openssl-minimal-09303abdeff4ba67f606e7e1d2fadc5195c4bc4d`. End of life upstream, see limitations register entry 15 |
 | Toolchain | Genode toolchain 25.05 for Ubuntu 24.04 (GCC 14.2.0), still the version release 26.11 requires, from Codeberg releases, SHA-256 `6cab8e5f4490399a296a73b01695d5fb055a40f6ac04d61a3f7a7344003eb739` |
 | Static analyser | Clang 18 `scan-build`, via Genode's `STATIC_ANALYZE=1` |
 | Emulator | QEMU `qemu-system-x86_64` from Ubuntu 24.04 (not pinned by version yet) |
@@ -55,9 +56,10 @@ directory does not carry the pinned name.
 | linux | `cdn.kernel.org` |
 | libc | `genode.org` |
 | lwip, jitterentropy | GitHub release archives |
+| openssl-minimal | `www.openssl.org` |
 
 A build machine therefore needs outbound HTTPS to `codeberg.org`,
-`genode.org`, `github.com` and `cdn.kernel.org`. Nothing is taken from
+`genode.org`, `github.com`, `cdn.kernel.org` and `www.openssl.org`. Nothing is taken from
 Genode's binary depot: all components in the boot image are built from
 source.
 

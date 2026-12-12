@@ -33,3 +33,7 @@ Checks: >
   -performance-unnecessary-value-param,
   -performance-enum-size
 WarningsAsErrors: "*"
+CheckOptions:
+  # OpenSSL's public headers include each other in a cycle (ssl.h, ssl3.h,
+  # srtp.h). Third-party; own headers remain checked.
+  misc-header-include-cycle.IgnoredFilesList: "openssl/.*"

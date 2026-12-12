@@ -41,6 +41,7 @@ records have their own index in [adr/README.md](adr/README.md).
 | Documentation guide | [`documentation.md`](documentation.md) |
 | Hardware guide | [`hardware.md`](hardware.md) |
 | Known limitations register | [`limitations.md`](limitations.md) |
+| Log forwarder and time (M4) | [`log-forwarder.md`](log-forwarder.md) |
 | Operations | [`operations.md`](operations.md) |
 | Platform record | [`platform-record.md`](platform-record.md) |
 | Repository settings | [`repo-settings.md`](repo-settings.md) |

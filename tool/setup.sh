@@ -32,10 +32,11 @@ fi
 # --- third-party ports, verified against the pinned hashes ---------------
 # nova, grub2: kernel and boot loader. linux: PC network driver (M3).
 # libc, lwip: TCP/IP for own components (M3). jitterentropy: entropy source
-# of the Linux driver environment. A port is fetched only if the directory
+# of the Linux driver environment and of OpenSSL. openssl-minimal: TLS for
+# the log forwarder (M4). A port is fetched only if the directory
 # named by its pinned hash is missing, so later runs work offline.
 for port in "$PORT_NOVA" "$PORT_GRUB2" "$PORT_LINUX" "$PORT_LIBC" \
-	"$PORT_LWIP" "$PORT_JITTERENTROPY"; do
+	"$PORT_LWIP" "$PORT_JITTERENTROPY" "$PORT_OPENSSL"; do
 	if [ ! -d "$work/genode/contrib/$port" ]; then
 		"$work/genode/tool/ports/prepare_port" "${port%-*}"
 	fi

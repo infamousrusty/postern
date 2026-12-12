@@ -42,15 +42,15 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 07 | Dependency auditing | CycloneDX SBOM of the pinned inputs matched against the Grype vulnerability database, with expiring exceptions | `dependency-audit.yml` / `sbom-audit` | Implemented |
 | 07 | Dependency auditing | Genode pin integrity (tag still at the pinned commit) and an issue when a newer release exists | `dependency-audit.yml` / `pins` | Implemented |
 | 07 | Dependency auditing | Dependency review of pull requests; OpenSSF Scorecard | `security.yml` / `dependency-review`; `scorecard.yml` | Implemented |
-| 08 | Unit testing | Host-side tests of hardware-independent logic | | Planned (priority 3). M1 has no such logic to test yet |
-| 09 | Integration testing | M1 and M3 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing | `ci.yml` / `build-and-test` | Implemented |
+| 08 | Unit testing | Host-side tests of the log forwarder's Genode-free logic, built with the address and undefined-behaviour sanitisers | `ci.yml` / `build-and-test` | Implemented for the log forwarder. Coverage and fuzzing planned (priority 3) |
+| 09 | Integration testing | M1, M3 and M4 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing, log delivery over TLS with receiver loss and impostors | `ci.yml` / `build-and-test` | Implemented |
 | 10 | Compatibility testing | One supported target today, so no matrix | | Applies from M2 |
 | 11 | Build validation | Full boot image build with `-Werror`; size report of own components and boot images in the run summary | `ci.yml` / `build-and-test` | Implemented |
 | 12 | Coverage analysis | gcov over host-side tests | | Planned with stage 08 |
 | 13 | Performance testing | None | | Not applicable yet: no performance requirement is defined |
 | 14 | Release validation | Checksums, provenance, SBOM attached to a release | | Planned (priority 4). The SBOM generator exists (`tool/sbom.sh`) |
 
-Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`,
+Local equivalents: `make lint`, `make m1`, `make m3`, `make m4`, `make test`, `make analyze`,
 `make tidy`, `tool/audit.sh`, `tool/sbom.sh`.
 
 Semgrep is not used, which deviates from the standard's priority 2 list.
@@ -106,6 +106,7 @@ removed or renewed in a pull request, never left in place.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | EX-1 | CVE-2020-22283: out-of-bounds read in lwIP's ICMPv6 error path, fixed in lwIP 2.1.3 | lwIP 2.1.2 as pinned by Genode 26.11, built with `LWIP_IPV6=1` | Vulnerable code is in the image. Reaching it needs an IPv6 packet delivered to the lwIP instance. Impact is disclosure of memory of the one component that links lwIP | Fix requires a newer lwIP in Genode or a local patch to a pinned port | The NIC router forwards ARP and IPv4 only and drops every other frame type (`repos/os/src/server/nic_router/interface.cc`), and it is the only path to the component | RUSTY | 2027-03-31 | Raise with Genode upstream; re-check at Genode 27.02; otherwise carry a patch or build lwIP with IPv6 off |
 | EX-2 | CVE-2020-22284: overflow in lwIP's `zepif_linkoutput`, fixed in lwIP 2.1.3 | lwIP 2.1.2 as pinned by Genode 26.11 | Not affected: `zepif.c` belongs to lwIP's 6LoWPAN file list, which Genode's `lwip.mk` does not compile | Scanner matches by version, not by compiled files | None needed | RUSTY | 2027-03-31 | Lapses when the pin moves to an lwIP of 2.1.3 or later |
+| EX-3 | 21 critical and high findings against OpenSSL 1.1.1w, listed one per line in `tool/ci/vuln-exceptions.txt`: CVE-2024-5535, CVE-2024-9143, CVE-2025-9230, CVE-2025-69421, CVE-2026-28388, CVE-2026-28389, CVE-2026-28390, CVE-2026-34180, CVE-2026-45447, CVE-2026-7383, CVE-2026-9076, CVE-2026-54874, CVE-2026-84782, CVE-2026-107493, CVE-2026-107496, CVE-2024-4741, CVE-2025-69419, CVE-2025-69420, CVE-2026-28387, CVE-2026-63072, CVE-2026-84786 | OpenSSL 1.1.1w (`openssl-minimal`) as pinned by Genode 26.11, linked into `log_forwarder` only | Not assessed per finding. The library is in the image and parses handshake data before the peer is authenticated. Worst case is code execution in the forwarder, which holds the client key and sees every log line | The pinned Genode release has no other TLS library; the maintainer decided to merge M4 for lab use and replace the library next ([ADR-0016](adr/0016-openssl-1-1-1w-for-lab-use-only.md)) | TLS 1.3 client only, one destination enforced by the NIC router, one pinned CA. Procedural: lab networks only (limitations entry 15). Findings published later are not covered and block | RUSTY | 2027-01-31 | Replace the library with a maintained one (candidate: OpenSSL 3.5 from genode-world). Not to be renewed as it stands: triage each finding if the replacement is late |
 
 ## cppcheck suppressions
 
