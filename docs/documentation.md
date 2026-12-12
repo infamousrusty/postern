@@ -101,6 +101,27 @@ titled "Documentation: broken external links", or comments on the open one,
 with a link to the run. Fix the link, or replace the source, in a pull
 request and close the issue.
 
+### Weekly review
+
+Once a week, outside CI, an AI assistant operated by the maintainer reads
+what was merged since its previous review and compares it with the
+documentation: the status tables, the component and flow tables in the
+architecture overview, the status column of the threat model, the
+limitations register, the platform record against `pins.env`, the CI
+controls against the workflows, and the commands in the build guide. It
+also looks for decisions that were taken without a record.
+
+If it finds drift, it opens one pull request. The description lists each
+edit with the commit that caused it, marks anything it could not verify,
+and says that the text was machine-drafted. The pull request goes through
+the same checks and the same review as any other. If it finds nothing, it
+opens nothing.
+
+It does not rewrite accepted decision records; where a decision seems to
+be missing it adds a record with the status Proposed. It does not touch
+code, workflows or pinned inputs, and it holds no credential stored in
+this repository.
+
 ## Limits of the automation
 
 - It shows that documentation was touched and is well formed. It cannot
@@ -112,7 +133,9 @@ request and close the issue.
 - A pull request can modify the checking script. Changes under `tool/` are
   security-sensitive for that reason and are listed in CODEOWNERS.
 - No workflow writes to the repository, drafts text or calls a language
-  model.
+  model. The weekly review drafts text, outside CI, and its output is only
+  a proposal: treat its pull requests with the scepticism due to any
+  unreviewed change.
 
 ## Permissions of the workflow
 
