@@ -30,7 +30,9 @@
           { "context": "lint" },
           { "context": "secrets" },
           { "context": "sbom-audit" },
-          { "context": "pins" }
+          { "context": "pins" },
+          { "context": "Analyze (c-cpp)" },
+          { "context": "Analyze (actions)" }
         ]
       }
     }

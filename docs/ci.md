@@ -36,11 +36,11 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE` and clang-tidy, both with the compiler flags of the real build | `ci.yml` / `build-and-test` | Implemented |
 | 05 | Static analysis | cppcheck; Lizard for complexity and function length; Semgrep and a preprocessor check for coding rules 3, 5, 8 and 9 | `quality.yml` / `lint` | Implemented |
 | 06 | Security analysis | Gitleaks over the full history | `security.yml` / `secrets` | Implemented |
-| 06 | Security analysis | CodeQL (`security-extended`) over own components | `codeql.yml` / `codeql` | Written, skipped while the repository is private, not yet exercised |
+| 06 | Security analysis | CodeQL (`security-extended`) over own C++ without a build, and over the workflows | `codeql.yml` / `Analyze (c-cpp)`, `Analyze (actions)` | Implemented |
 | 07 | Dependency auditing | Dependabot for actions and lint-tool lock files; inputs pinned by commit and checksum | `dependabot.yml`, `pins.env` | Implemented |
 | 07 | Dependency auditing | CycloneDX SBOM of the pinned inputs matched against the Grype vulnerability database, with expiring exceptions | `dependency-audit.yml` / `sbom-audit` | Implemented |
 | 07 | Dependency auditing | Genode pin integrity (tag still at the pinned commit) and an issue when a newer release exists | `dependency-audit.yml` / `pins` | Implemented |
-| 07 | Dependency auditing | Dependency review of pull requests; OpenSSF Scorecard | `security.yml` / `dependency-review`; `scorecard.yml` | Written, skipped while the repository is private, not yet exercised |
+| 07 | Dependency auditing | Dependency review of pull requests; OpenSSF Scorecard | `security.yml` / `dependency-review`; `scorecard.yml` | Implemented |
 | 08 | Unit testing | Host-side tests of hardware-independent logic | | Planned (priority 3). M1 has no such logic to test yet |
 | 09 | Integration testing | M1 and M3 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing | `ci.yml` / `build-and-test` | Implemented |
 | 10 | Compatibility testing | One supported target today, so no matrix | | Applies from M2 |
@@ -124,7 +124,7 @@ in `tool/ci/cppcheck-suppressions.txt`:
 | R4 | clang-format cannot express the Genode coding style exactly. Own code uses a clang-format style that keeps tabs and brace placement but differs from upstream Genode in detail | Style is enforced mechanically and applies to own code only | Never, unless code is contributed upstream |
 | R5 | Tcl run scripts and HID configuration have no static check | Executed in QEMU on every change | A linter becomes available |
 | R7 | Linux and FreeBSD libc findings are report-only. Their CPEs cover a whole operating system of which the image holds one driver and a C library, so most matches concern absent code and gating on them would keep the audit permanently red | Findings are kept as an artefact of every run. The Linux driver runs isolated in its own component (limitation 4) | A driver or libc finding is confirmed to apply |
-| R8 | CodeQL, Scorecard and dependency review are written but have never run, because GitHub offers them to public repositories only on this plan | They are not listed as required checks | First run after the repository becomes public |
+| R8 | CodeQL extracts C++ without a build, so code behind unresolved Genode headers is analysed less precisely | clang-tidy and the Clang static analyser run with the full build flags | A traced build under CodeQL is worth its 15 minutes per run |
 | R6 | GitHub-hosted runner images change weekly; `apt` packages on them are not pinned | Genode toolchain is pinned by checksum; lint tools are pinned | Release builds move to a pinned container (priority 4) |
 
 ## Evidence and retention

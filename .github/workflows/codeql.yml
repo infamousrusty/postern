@@ -1,18 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# CodeQL semantic analysis of own C++ components. Code scanning is free for
-# public repositories only, so every job is skipped while the repository is
-# private. Own components are compiled under the CodeQL tracer with the
-# pinned Genode toolchain; third-party code is built before tracing starts
-# and is therefore not analysed.
-name: CodeQL
+# CodeQL semantic analysis of own C++ components and of the workflows
+# themselves. Third-party code is not in this repository and is therefore
+# not analysed. C++ is extracted without a build (build-mode none): that
+# needs no toolchain and analyses every own source file, at the cost of
+# less precise results where Genode headers are missing.
+name: CodeQL Advanced
 
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   schedule:
-    - cron: "9 5 * * 1"
+    - cron: "21 14 * * 1"
 
 permissions:
   contents: read
@@ -22,43 +23,32 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  codeql:
-    name: codeql
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    # Code scanning is free for public repositories only.
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 30
     permissions:
       contents: read
       security-events: write # upload results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: c-cpp
+            build-mode: none
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q expect xorriso tcl \
-            libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils \
-            wget flex bison rpcsvc-proto libelf-dev libssl-dev bc
-      - name: Fetch pinned inputs and build libraries untraced
-        run: |
-          make setup
-          # shellcheck source=pins.env
-          . ./pins.env
-          mapfile -t targets < <(tool/own-targets.sh)
-          make -C work/build -j"$(nproc)" KERNEL="$KERNEL" BOARD="$BOARD" "${targets[@]}"
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          languages: c-cpp
-          build-mode: manual
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
           queries: security-extended
-      - name: Rebuild own components under the tracer
-        run: |
-          # shellcheck source=pins.env
-          . ./pins.env
-          mapfile -t targets < <(tool/own-targets.sh)
-          for target in "${targets[@]}"; do rm -rf "work/build/$target"; done
-          make -C work/build KERNEL="$KERNEL" BOARD="$BOARD" "${targets[@]}"
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:c-cpp
+          category: "/language:${{ matrix.language }}"
