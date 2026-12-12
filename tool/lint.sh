@@ -29,7 +29,8 @@ check_source() {
 	local status=0 file
 	while IFS= read -r file; do
 		case "$file" in
-		LICENSE | *.json | *.txt | *.md | .gitignore | .editorconfig | .github/CODEOWNERS) ;;
+		# *.hash: a Genode port hash file holds the hash and nothing else
+		LICENSE | *.json | *.txt | *.md | *.hash | .gitignore | .editorconfig | .github/CODEOWNERS) ;;
 		*)
 			if ! grep -q 'SPDX-License-Identifier: AGPL-3.0-only' < <(head -n 5 "$file"); then
 				echo "$file: missing SPDX-License-Identifier in first 5 lines" >&2

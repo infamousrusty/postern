@@ -122,10 +122,10 @@ bounds what a compromise yields.
 | T3 | A compromised driver reads, drops, alters or injects frames | It can; it sits on the wire. Confidentiality and integrity of traffic must come from TLS end to end. Denial of service by the driver is accepted | Planned (M4, M5) |
 | T4 | A network attacker reaches a service that was not meant to be reachable | NIC router with default deny: a domain reaches only what its rules name, and nothing is forwarded inward without a rule | Tested (M3) for TCP and UDP. ICMP, IPv6 and non-IP frames are dropped by design but not probed (limitation 12) |
 | T5 | A crafted packet that the policy admits exploits lwIP inside a network user | Each user links its own lwIP, so the flaw yields that one component, bounded by its router domain and its session routes | Built. Residual risk accepted (limitation 4) |
-| T6 | An attacker on the path impersonates the log receiver, or reads or alters logs in transit | TLS 1.3 with the receiver's CA pinned in the image and a client certificate | Planned (M4) |
-| T7 | A vulnerability in the TLS library is exploited by a peer | Outbound only, to one pinned address, behind the router | Planned, with a known gap: the only TLS library in the pinned Genode release is OpenSSL 1.1.1w, end of life upstream since September 2023 ([ADR-0011](../adr/0011-syslog-over-tls-to-rsyslog.md)) |
-| T8 | An attacker on the path forges SNTP answers and sets the clock | The router admits UDP 123 to the one internal server only. No trust decision uses the clock; TLS peers are pinned | Planned (M4). Wrong log timestamps remain possible and are accepted ([ADR-0012](../adr/0012-sntp-from-internal-time-server.md)) |
-| T9 | An attacker connects to the console bridge without authorisation, or attacks its TLS server and parser before authentication | One inbound port; mutual authentication; the bridge is a small own component. The transport and its library are not chosen yet and must not rest on the end-of-life OpenSSL without a recorded decision | Planned (M5). Open design item |
+| T6 | An attacker on the path impersonates the log receiver, or reads or alters logs in transit | TLS 1.3 with the receiver's CA pinned in the image and a client certificate | Tested in QEMU (M4): two impostor receivers are refused and get no data |
+| T7 | A vulnerability in the TLS library is exploited by a peer | Outbound only, to one pinned address, behind the router. The library is OpenSSL 3.5 from the project's own port, with a reduced feature set, tracked by the dependency audit ([ADR-0017](../adr/0017-own-port-of-openssl-3-5-for-tls.md)) | Built (M4). Residual risk: the port is maintained by hand, and the library shares the forwarder's address space with the client key (limitations 15, 23) |
+| T8 | An attacker on the path forges SNTP answers and sets the clock | The router admits UDP 123 to the one internal server only. No trust decision uses the clock; TLS peers are pinned | Built (M4). Wrong log timestamps remain possible and are accepted ([ADR-0012](../adr/0012-sntp-from-internal-time-server.md)) |
+| T9 | An attacker connects to the console bridge without authorisation, or attacks its TLS server and parser before authentication | One inbound port; mutual authentication; the bridge is a small own component. The transport and its library are not chosen yet. OpenSSL 3.5 from the own port is available; using it for an inbound service needs its own decision record | Planned (M5). Open design item |
 | T10 | Traffic flood exhausts the endpoint | Per-component memory quotas bound memory. No rate limiting and no CPU budgets are configured | Open |
 
 ### Attached devices (B4, B5)
@@ -213,8 +213,9 @@ revisited, is the [limitations register](../limitations.md).
 ## Open items
 
 1. Confirm the loss list and the assets with the maintainer.
-2. Choose the transport and TLS library for the console bridge, given the
-   end-of-life OpenSSL in the pinned Genode release (T7, T9).
+2. Choose the transport and TLS library for the console bridge (T9). The
+   own port of OpenSSL 3.5 exists; its timing behaviour without assembler
+   code and its feature set need review first (limitation 15).
 3. Design operator authentication and per-device authorisation (T14).
 4. Decide how per-device keys enter a build and how they are protected at
    rest (T24).

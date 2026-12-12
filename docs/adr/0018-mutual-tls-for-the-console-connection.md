@@ -1,4 +1,4 @@
-# ADR-0017: Secure the console connection with mutual TLS behind a replaceable transport
+# ADR-0018: Secure the console connection with mutual TLS behind a replaceable transport
 
 - Status: Proposed
 - Date: 2026-12-12
@@ -46,11 +46,11 @@ commit `f643fce` (10 December 2026).
   recommend not to use it in any security-critical scenarios".
 - **TLS.** The release's own OpenSSL is 1.1.1w, renamed `openssl-minimal`
   in 26.11 to mark it as not for use by external components
-  ([ADR-0016](0016-openssl-1-1-1w-for-lab-use-only.md)). Its replacement,
-  an own port of OpenSSL 3.5.10, is in review as pull request 9. That
-  port is restricted to TLS 1.3 and already contains the TLS server code.
-  The 3.5 series is a long-term support release maintained until 8 April
-  2030.
+  ([ADR-0016](0016-openssl-1-1-1w-for-lab-use-only.md)). The project
+  replaced it with an own port of OpenSSL 3.5.10
+  ([ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md)). That port is
+  restricted to TLS 1.3 and already contains the TLS server code. The 3.5
+  series is a long-term support release maintained until 8 April 2030.
 
 ### What an SSH server would have to be built from
 
@@ -121,8 +121,8 @@ Transport:
 - Certificate validity dates are not checked, for the reason given in
   ADR-0011. An operator is removed by removing the fingerprint and
   shipping a new image.
-- The bridge must not be built on OpenSSL 1.1.1w. M5 starts after the
-  OpenSSL 3.5 port has merged.
+- The bridge is built on the OpenSSL 3.5 port of ADR-0017, never on
+  OpenSSL 1.1.1w.
 
 Replaceable transport:
 
@@ -212,7 +212,8 @@ documents with M5.
 
 - [ADR-0009](0009-first-product-secure-console-server.md),
   [ADR-0011](0011-syslog-over-tls-to-rsyslog.md),
-  [ADR-0016](0016-openssl-1-1-1w-for-lab-use-only.md);
+  [ADR-0016](0016-openssl-1-1-1w-for-lab-use-only.md),
+  [ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md);
   [threat model](../security/threat-model.md), threats T9 and T14.
 - Genode release notes [26.08](https://genode.org/documentation/release-notes/26.08)
   (OpenSSH client port, OpenSSL 3.5.7 in genode-world) and

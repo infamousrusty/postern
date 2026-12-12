@@ -29,7 +29,8 @@ below. The table is generated; do not edit it by hand.
 | [0013](0013-pull-requests-only-single-maintainer.md) | Change main only through pull requests and accept the single-maintainer risk | Accepted | 2026-12-12 |
 | [0014](0014-ci-tools-by-checksum-github-actions-only.md) | Run CI with GitHub-authored actions only and tools verified by checksum | Accepted | 2026-12-12 |
 | [0015](0015-documentation-kept-current-by-deterministic-checks.md) | Keep documentation current with deterministic checks, not automated writes | Accepted | 2026-12-12 |
-| [0016](0016-openssl-1-1-1w-for-lab-use-only.md) | OpenSSL 1.1.1w for lab use only | Accepted | 2026-12-12 |
-| [0017](0017-mutual-tls-for-the-console-connection.md) | Secure the console connection with mutual TLS behind a replaceable transport | Proposed | 2026-12-12 |
+| [0016](0016-openssl-1-1-1w-for-lab-use-only.md) | OpenSSL 1.1.1w for lab use only | Superseded by [ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md) | 2026-12-12 |
+| [0017](0017-own-port-of-openssl-3-5-for-tls.md) | Own port of OpenSSL 3.5 for TLS | Accepted | 2026-12-12 |
+| [0018](0018-mutual-tls-for-the-console-connection.md) | Secure the console connection with mutual TLS behind a replaceable transport | Proposed | 2026-12-12 |
 
 <!-- END GENERATED: decisions -->

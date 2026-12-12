@@ -138,9 +138,10 @@ Each gap has an entry in the [limitations register](../limitations.md).
   for the run. Nothing is known yet about the operator's rsyslog and time
   server (entry 25). The time source is unauthenticated (entry 18) and
   certificate validity periods are not checked (entry 16).
-- The TLS library in M4 is OpenSSL 1.1.1w with known vulnerabilities that
-  the tests do not probe (entry 15,
-  [ADR-0016](../adr/0016-openssl-1-1-1w-for-lab-use-only.md)).
+- The tests exercise the TLS library through one handshake shape: TLS 1.3
+  with ECDSA certificates against rsyslog and OpenSSL's test server. They
+  say nothing about its resistance to malformed input or timing attacks
+  (entry 15).
 - Unit tests cover the log forwarder's pure logic only. There is no
   fuzzing and no coverage measurement yet ([CI controls](../ci.md),
   pipeline stages 08 and 12).

@@ -5,7 +5,7 @@
 # standard output. The inventory is derived from the pinned inputs: Genode
 # itself (pins.env) and every third-party port named there, with version,
 # source, licence and checksum read from the port description of the pinned
-# Genode checkout. Needs the Genode checkout of 'make setup' (the ports
+# Genode checkout or, for the project's own ports, of repos/endpoint. Needs the Genode checkout of 'make setup' (the ports
 # themselves are not needed), git and jq.
 set -euo pipefail
 
@@ -35,6 +35,7 @@ spdx_licence() {
 	GPLv2) echo GPL-2.0-only ;;
 	GPLv3) echo GPL-3.0-or-later ;;
 	BSD) echo BSD-3-Clause ;;
+	Apache-2.0) echo Apache-2.0 ;;
 	*) echo "" ;;
 	esac
 }
@@ -52,7 +53,7 @@ components="$(jq -n --arg tag "$GENODE_TAG" --arg commit "$GENODE_COMMIT" \
 while IFS='=' read -r _ pin; do
 	name="${pin%-*}"
 	hash="${pin##*-}"
-	file="$(find "$genode/repos" -path "*/ports/$name.port" | head -n 1)"
+	file="$(find "$genode/repos" "$root/repos" -path "*/ports/$name.port" | head -n 1)"
 	if [ -z "$file" ] || [ "$(cat "${file%.port}.hash")" != "$hash" ]; then
 		echo "Error: port $name does not match pin $pin" >&2
 		exit 1

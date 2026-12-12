@@ -122,7 +122,7 @@ The driver chain is the same as in M3. Added or changed:
 
 | Component | Origin | Role | Routed to |
 | --- | --- | --- | --- |
-| `log_forwarder` | Own, with lwIP, the C library and OpenSSL 1.1.1w | Receives the LOG sessions of the components listed below it, sends RFC 5424 lines over TLS 1.3 to one receiver, buffers a bounded number of lines when the receiver is away. Holds the pinned CA, the client certificate and its key | `Nic` at `nic_router` (domain `logs`), `Timer`, ROM `set_rtc` at `time_reports` |
+| `log_forwarder` | Own, with lwIP, the C library and OpenSSL 3.5 (own port) | Receives the LOG sessions of the components listed below it, sends RFC 5424 lines over TLS 1.3 to one receiver, buffers a bounded number of lines when the receiver is away. Holds the pinned CA, the client certificate and its key | `Nic` at `nic_router` (domain `logs`), `Timer`, ROM `set_rtc` at `time_reports` |
 | `sntp_client` | Genode | Asks the time server and reports the time | `Nic` at `nic_router` (domain `time`), `Timer`, `Report` at `time_reports`, LOG at `log_forwarder` |
 | `time_reports` (`report_rom`) | Genode | Hands the SNTP client's time report to the forwarder | LOG at the parent |
 | `nic_router` | Genode | Two user domains, one permitted flow each | `Timer`, LOG at the parent |
@@ -133,9 +133,9 @@ The driver chain is the same as in M3. Added or changed:
 The timer, the report store and the router log to the kernel's serial
 output, not to the forwarder: the forwarder needs all three to start, and
 a component that logs to it before it runs would block
-([limitations](../limitations.md), entry 20). The TLS library is accepted
-for lab networks only
-([ADR-0016](../adr/0016-openssl-1-1-1w-for-lab-use-only.md)).
+([limitations](../limitations.md), entry 20). The TLS library is the
+project's own port of OpenSSL 3.5
+([ADR-0017](../adr/0017-own-port-of-openssl-3-5-for-tls.md)).
 
 ### Planned: console server (M5)
 
@@ -202,7 +202,7 @@ The [build guide](../build.md) explains the mechanics and the
 | M1 | Isolation between own components, in QEMU | Built |
 | M2 | The same image on the M920q | Planned, hardware not yet bought |
 | M3 | Network driver, default-deny routing, one lwIP client | Built in QEMU; not yet on hardware |
-| M4 | Time and logs | Built in QEMU against test servers; lab networks only until the TLS library is replaced |
+| M4 | Time and logs | Built in QEMU against test servers; not yet run against the operator's servers |
 | M5 | Console bridge | Planned |
 | Later | Signed whole-image updates with rollback protection, own Secure Boot keys, TPM assessment; then fuzzing, fault injection, restart policy and a release build without debug output; then a second product from the same components | Planned |
 
