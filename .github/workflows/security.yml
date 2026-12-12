@@ -33,3 +33,17 @@ jobs:
         run: tool/ci/install-tools.sh
       - name: Gitleaks
         run: work/ci-tools/bin/gitleaks git --no-banner --redact --log-opts="--all" .
+
+  dependency-review:
+    name: dependency-review
+    # Needs the dependency graph, which is free for public repositories only.
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# CPE 2.3 vendor and product of third-party ports, used to match the SBOM
+# against vulnerability databases. Format: <port> <part>:<vendor>:<product>
+# A port without a line here has no known CPE and is not matched; that gap
+# is listed in docs/ci.md (residual risk R3).
+lwip a:lwip_project:lwip
+linux o:linux:linux_kernel
+libc o:freebsd:freebsd

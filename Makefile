@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-.PHONY: setup m1 m3 analyze lint format clean
+.PHONY: setup m1 m3 analyze tidy lint format clean
 
 setup:
 	tool/setup.sh
@@ -15,6 +15,10 @@ m3: setup
 # Clang static analyser over own components (Genode Foundations, 5.6)
 analyze: setup
 	tool/analyze.sh
+
+# clang-tidy over own components with the flags of the real build
+tidy: setup
+	tool/tidy.sh
 
 # Formatting, lint, workflow audit, complexity and secret checks (as in CI)
 lint:
