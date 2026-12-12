@@ -31,7 +31,7 @@ check_source() {
 		case "$file" in
 		LICENSE | *.json | *.txt | *.md | .gitignore | .editorconfig | .github/CODEOWNERS) ;;
 		*)
-			if ! head -n 5 "$file" | grep -q 'SPDX-License-Identifier: AGPL-3.0-only'; then
+			if ! grep -q 'SPDX-License-Identifier: AGPL-3.0-only' < <(head -n 5 "$file"); then
 				echo "$file: missing SPDX-License-Identifier in first 5 lines" >&2
 				status=1
 			fi
@@ -87,14 +87,26 @@ fix() {
 	shell_files | xargs -r shfmt -w
 }
 
-all="source format-cpp format-shell shell yaml markdown workflows complexity secrets"
+all=(source format-cpp format-shell shell yaml markdown workflows complexity secrets)
 if [ "${1:-}" = fix ]; then
 	fix
 	exit 0
 fi
 
 failed=""
-for check in ${*:-$all}; do
+if [ "$#" -gt 0 ]; then
+	checks=("$@")
+else
+	checks=("${all[@]}")
+fi
+for check in "${checks[@]}"; do
+	case " ${all[*]} " in
+	*" $check "*) ;;
+	*)
+		echo "Unknown check: $check" >&2
+		exit 2
+		;;
+	esac
 	echo "== $check"
 	if ! "check_${check//-/_}"; then
 		failed="$failed $check"
