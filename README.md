@@ -34,6 +34,7 @@ driver is built from.
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make m3        # the same for M3
 make analyze   # Clang static analyser over own components
+make tidy      # clang-tidy with the flags of the real build
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 

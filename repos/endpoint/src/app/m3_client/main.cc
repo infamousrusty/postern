@@ -121,7 +121,7 @@ struct M3_client::Probe
 			if (!_ready(fd, false))
 				return false;
 
-			ssize_t const n = recv(fd, buf + got, PAYLOAD_LEN - got, 0);
+			ssize_t const n = recv(fd, &buf[got], PAYLOAD_LEN - got, 0);
 			if (n <= 0)
 				return false;
 
@@ -272,5 +272,5 @@ struct M3_client::Main
 
 void Libc::Component::construct(Libc::Env &env)
 {
-	static M3_client::Main main(env);
+	static M3_client::Main const main(env);
 }
