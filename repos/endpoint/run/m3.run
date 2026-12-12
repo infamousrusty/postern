@@ -1,0 +1,204 @@
+#
+# Milestone M3: network with default-deny routing, in QEMU
+#
+# The PC network driver (pc_nic) runs in its own component and has no
+# network identity of its own: it only moves Ethernet frames between the
+# emulated NIC and the NIC router. The NIC router holds the whole network
+# policy. One own component, m3_client, uses lwIP and is the only component
+# with a Nic session.
+#
+# Policy under test: the client may open TCP connections to 10.0.2.100 port
+# 7000 and nothing else. QEMU's user network provides an echo service at
+# each probed address and port, including the forbidden ones, so a probe
+# without a reply shows a drop by the router rather than a missing peer.
+#
+# The test passes when the allowed probe gets its echo AND every forbidden
+# probe gets none AND the router logs a dropped packet for each forbidden
+# destination.
+#
+# Init has no default route: every service a component may use is listed.
+# The 'policy' and 'route' entries are matched top to bottom.
+#
+
+build {
+	core init timer lib/ld
+	server/report_rom driver/acpi app/pci_decode driver/platform/pc
+	driver/nic/pc server/nic_router
+	lib/libc lib/libm lib/vfs lib/vfs_lwip
+	app/m3_client
+}
+
+create_boot_directory
+
+install_config {
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
+
++ default | caps: 100 | ram: 1M
+
++ start timer
+  + provides | + service Timer
+  + route
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service LOG     | + parent
+    + service IRQ     | + parent
+    + service IO_PORT | + parent
+    + service IO_MEM  | + parent
+
++ start drivers_reports
+  + binary report_rom
+  + provides
+    + service Report
+    + service ROM
+  + config | verbose: no
+    + policy | label: pci_decode -> system     | report: acpi -> acpi
+    + policy | label: platform -> devices      | report: pci_decode -> devices
+    + policy | label: platform -> system       | report: unused
+    + policy | label: platform -> sleep_states | report: unused
+  + route
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
+
++ start acpi | caps: 350 | ram: 6M
+  + route
+    + service Report | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+    + service LOG    | + parent
+    + service RM     | + parent
+
++ start pci_decode | caps: 350
+  + route
+    + service ROM | label: system | + child drivers_reports
+    + service Report              | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+    + service LOG    | + parent
+
++ start platform | caps: 400 | ram: 4M | managing_system: yes
+  + binary pc_platform
+  + provides
+    + service Platform
+    + service Dma
+  + config
+  | + policy | label_prefix: pc_nic | info: yes | + pci | class: ETHERNET
+  + route
+    + service ROM | label: devices      | + child drivers_reports
+    + service ROM | label: system       | + child drivers_reports
+    + service ROM | label: sleep_states | + child drivers_reports
+    + service Timer   | + child timer
+    + service IRQ     | + parent
+    + service IO_MEM  | + parent
+    + service IO_PORT | + parent
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service LOG     | + parent
+    + service RM      | + parent
+
++ start pc_nic | caps: 140 | ram: 16M
+  + route
+    + service Platform | + child platform
+    + service Dma      | + child platform
+    + service Uplink   | + child nic_router
+    + service Timer    | + child timer
+    + service ROM      | + parent
+    + service PD       | + parent
+    + service CPU      | + parent
+    + service LOG      | + parent
+    + service RM       | + parent
+
++ start nic_router | caps: 200 | ram: 10M
+  + provides
+    + service Nic
+    + service Uplink
+  + config | verbose_domain_state: yes
+    + policy | label_prefix: pc_nic    | domain: uplink
+    + policy | label_prefix: m3_client | domain: downlink
+    + domain uplink | interface: 10.0.2.55/24 | gateway: 10.0.2.2
+      + nat | domain: downlink | tcp-ports: 64
+    + domain downlink | interface: 10.0.3.1/24 | verbose_packet_drop: yes
+      + tcp | dst: 10.0.2.100/32
+        + permit | port: 7000 | domain: uplink
+  + route
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+
++ start m3_client | caps: 200 | ram: 32M
+  + config
+    + libc | stdout: /dev/log | stderr: /dev/log | socket: /socket
+    + vfs
+      + dir dev | + log
+      + dir socket
+        + lwip | ip_addr: 10.0.3.2 | netmask: 255.255.255.0 | gateway: 10.0.3.1
+    + probe | name: allowed       | proto: tcp | ip: 10.0.2.100 | port: 7000 | expect: reply | attempts: 15
+    + probe | name: other_port    | proto: tcp | ip: 10.0.2.100 | port: 7001 | expect: none
+    + probe | name: other_address | proto: tcp | ip: 10.0.2.101 | port: 7000 | expect: none
+    + probe | name: udp           | proto: udp | ip: 10.0.2.100 | port: 7000 | expect: none
+  + route
+    + service Nic   | + child nic_router
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+-
+}
+
+build_boot_image [build_artifacts]
+
+# An echo service ('cat') behind the allowed destination and behind each
+# forbidden TCP destination. QEMU's user network offers TCP forwarding only,
+# so the UDP probe has no echo peer and rests on the router's drop log.
+append qemu_args " -nographic "
+append_qemu_nic_args [join {
+	guestfwd=tcp:10.0.2.100:7000-cmd:cat
+	guestfwd=tcp:10.0.2.100:7001-cmd:cat
+	guestfwd=tcp:10.0.2.101:7000-cmd:cat
+} ","]
+
+run_genode_until {client: (all \d+ probes ok|.*FAILED).*\n} 120
+
+# positive evidence: each probe result and the router's drop decisions
+foreach pattern {
+	{\[init -> m3_client\] client: probe allowed ok \(reply\)}
+	{\[init -> m3_client\] client: probe other_port ok \(none\)}
+	{\[init -> m3_client\] client: probe other_address ok \(none\)}
+	{\[init -> m3_client\] client: probe udp ok \(none\)}
+	{\[init -> m3_client\] client: all 4 probes ok}
+	{\[init -> nic_router\] \[downlink\] drop packet \(unroutable\)}
+} {
+	if {![regexp $pattern $output]} {
+		puts stderr "Error: missing expected output: $pattern"
+		exit 1
+	}
+}
+
+# negative evidence: no failure line from any component
+if {[regexp {FAILED} $output]} {
+	puts stderr "Error: unexpected output: FAILED"
+	exit 1
+}
+
+puts "M3 passed"

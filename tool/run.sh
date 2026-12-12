@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Build and run milestone M1 in QEMU. Exit status 0 means M1 passed.
+# Build and run one milestone scenario in QEMU: tool/run.sh m1
+# Exit status 0 means the scenario's run script reported a pass.
 #
 # Prints a payload hash for the reproducibility check: the SHA-256 over the
 # hashes of every file that goes into the boot image (kernel, components,
@@ -15,7 +16,14 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 . "$root/pins.env"
 work="${WORK_DIR:-$root/work}"
 
-make -C "$work/build" -j"$(nproc)" run/m1 KERNEL="$KERNEL" BOARD="$BOARD"
-payload="$(cd "$work/build/var/run/m1" && find . -type f | LC_ALL=C sort \
+scenario="${1:-}"
+if [ ! -f "$root/repos/endpoint/run/$scenario.run" ]; then
+	echo "Usage: $0 <scenario>, one of:" >&2
+	ls "$root/repos/endpoint/run" | sed -n 's/\.run$//p' >&2
+	exit 2
+fi
+
+make -C "$work/build" -j"$(nproc)" "run/$scenario" KERNEL="$KERNEL" BOARD="$BOARD"
+payload="$(cd "$work/build/var/run/$scenario" && find . -type f | LC_ALL=C sort \
            | xargs sha256sum | sha256sum | cut -d' ' -f1)"
-echo "M1 payload hash: $payload"
+echo "$scenario payload hash: $payload"
