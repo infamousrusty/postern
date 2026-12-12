@@ -13,6 +13,8 @@
 /SECURITY.md          @infamousrusty
 /docs/coding-rules.md @infamousrusty
 /docs/ci.md           @infamousrusty
+/docs/adr/            @infamousrusty
+/docs/security/       @infamousrusty
 
 # System composition: init configuration and routing are the access-control
 # policy of the endpoint.
