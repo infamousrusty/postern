@@ -28,7 +28,11 @@
         "required_status_checks": [
           { "context": "build-and-test" },
           { "context": "lint" },
-          { "context": "secrets" }
+          { "context": "secrets" },
+          { "context": "sbom-audit" },
+          { "context": "pins" },
+          { "context": "Analyze (c-cpp)" },
+          { "context": "Analyze (actions)" }
         ]
       }
     }

@@ -9,8 +9,8 @@
 #   tool/lint.sh fix        rewrite files to satisfy the formatters
 #
 # Checks: source format-cpp format-shell shell yaml markdown workflows
-#         complexity secrets
-# Needs clang-format (Ubuntu 24.04 package, version 18) plus the pinned tools
+#         complexity cppcheck rules secrets
+# Needs clang-format and cppcheck (Ubuntu 24.04 packages) plus the pinned tools
 # that tool/ci/install-tools.sh puts into work/ci-tools.
 set -euo pipefail
 
@@ -68,15 +68,65 @@ check_yaml() { yamllint --strict .; }
 check_markdown() { markdownlint-cli2; }
 
 check_workflows() {
-	actionlint
+	local status=0
+	actionlint || status=1
 	# Offline audits only: no token leaves the machine.
-	zizmor --offline --persona pedantic .github/
+	zizmor --offline --persona pedantic .github/ || status=1
+	return "$status"
 }
 
 # Coding rule 4 (function length at most 60 lines) and a cyclomatic
 # complexity ceiling of 10 per function, for own C++ code.
 check_complexity() {
 	cpp_files | xargs -r lizard --CCN 10 --length 60 --arguments 6 --warnings_only
+}
+
+# cppcheck over own sources without the Genode headers: a second opinion to
+# clang-tidy and the Clang static analyser, which run with the full build
+# flags (tool/tidy.sh, tool/analyze.sh). Suppressions are justified in
+# tool/ci/cppcheck-suppressions.txt.
+check_cppcheck() {
+	cpp_files | xargs -r cppcheck --std=c++20 --language=c++ \
+		--enable=warning,style,performance,portability --inline-suppr \
+		--suppressions-list=tool/ci/cppcheck-suppressions.txt \
+		--error-exitcode=1 --quiet -I repos/endpoint/include
+}
+
+# Coding rules that no compiler or analyser check expresses, matched
+# textually on code lines (comment lines are skipped) of own C++ sources.
+# Rule numbers refer to docs/coding-rules.md.
+check_rules() {
+	local status=0 file hits rule
+	local -a rules=(
+		# rule 3: 'new' other than placement into the session quota
+		'rule 3, no dynamic allocation after construction|\bnew\b(?!\s*\(\s*md_alloc\(\)\s*\))|\bdelete\b(?!\s*;)|\b(malloc|calloc|realloc|free)\s*\('
+		'rule 5, a component never aborts silently|\b(abort|exit|_exit|quick_exit)\s*\('
+		'rule 9, no function pointers|\(\s*\*\s*[A-Za-z_][A-Za-z0-9_]*\s*\)\s*\('
+		'banned unbounded or process-level libc function|\b(strcpy|strcat|sprintf|vsprintf|gets|system|popen|alloca|atoi|atol)\s*\('
+	)
+	while IFS= read -r file; do
+		for rule in "${rules[@]}"; do
+			hits="$(grep -nP "${rule#*|}" "$file" \
+				| grep -vP '^[0-9]+:\s*(/\*|\*|//)' || true)"
+			if [ -n "$hits" ]; then
+				echo "$file: ${rule%%|*}:" >&2
+				echo "$hits" >&2
+				status=1
+			fi
+		done
+		# Rule 8: preprocessor limited to includes and include guards.
+		hits="$(grep -nE '^[[:space:]]*#' "$file" \
+			| grep -vE '^[0-9]+:[[:space:]]*#[[:space:]]*include[[:space:]]' || true)"
+		case "$file" in
+		*.h) hits="$(grep -vE '^[0-9]+:#(ifndef|define) _[A-Z0-9_]+_H_$|^[0-9]+:#endif /\* _[A-Z0-9_]+_H_ \*/$' <<<"$hits" || true)" ;;
+		esac
+		if [ -n "$hits" ]; then
+			echo "$file: rule 8, preprocessor use beyond includes and include guards:" >&2
+			echo "$hits" >&2
+			status=1
+		fi
+	done < <(cpp_files)
+	return "$status"
 }
 
 # Scan of the commit history reachable from HEAD, which covers every tracked
@@ -88,7 +138,7 @@ fix() {
 	shell_files | xargs -r shfmt -w
 }
 
-all=(source format-cpp format-shell shell yaml markdown workflows complexity secrets)
+all=(source format-cpp format-shell shell yaml markdown workflows complexity cppcheck rules secrets)
 if [ "${1:-}" = fix ]; then
 	fix
 	exit 0

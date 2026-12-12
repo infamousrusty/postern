@@ -76,5 +76,5 @@ struct Adder::Main
 
 void Component::construct(Genode::Env &env)
 {
-	static Adder::Main main(env);
+	static Adder::Main const main(env);
 }
