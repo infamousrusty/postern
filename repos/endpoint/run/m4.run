@@ -57,7 +57,6 @@ build {
 	server/report_rom driver/acpi app/pci_decode driver/platform/pc
 	driver/nic/pc server/nic_router
 	lib/libc lib/libm lib/vfs lib/vfs_lwip lib/vfs_jitterentropy
-	lib/libssl-minimal lib/libcrypto-minimal
 	app/sntp_client
 	app/log_forwarder app/m4_chatter app/m3_client
 }
