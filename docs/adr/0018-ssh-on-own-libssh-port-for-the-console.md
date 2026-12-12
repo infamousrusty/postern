@@ -1,6 +1,6 @@
-# ADR-0018: Secure the console connection with mutual TLS behind a replaceable transport
+# ADR-0018: Secure the console connection with SSH on an own port of libssh
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-12
 - Deciders: maintainer
 
@@ -14,10 +14,10 @@ anyone on the development network before that party is authenticated
 (threat T9 in the [threat model](../security/threat-model.md)). The
 transport was left open and has to be decided before M5 starts.
 
-The maintainer's preference before this analysis was SSH. Mutual TLS is
-being introduced in the surrounding infrastructure, so it was not to be
-ruled out, and a design that can start with one and move to the other was
-asked for.
+The maintainer's preference going in was SSH. Mutual TLS is being
+introduced in the surrounding infrastructure, so it was not to be ruled
+out, and a design that can start with one and move to the other was asked
+for.
 
 ### What Genode 26.11 offers
 
@@ -104,113 +104,132 @@ the connection and the device's terminal session is own code.
 
 ## Decision
 
-The console bridge terminates TLS 1.3 with mutual authentication, using
-the project's OpenSSL 3.5 port, and keeps the transport behind an
-interface narrow enough that SSH can be added or substituted later without
-touching the rest of the bridge.
+The console bridge terminates SSH, using an own port of libssh 0.12 built
+on the project's OpenSSL 3.5 `libcrypto`, and keeps the transport behind an
+interface narrow enough that mutual TLS can be added or substituted later
+without touching the rest of the bridge.
 
-Transport:
+The maintainer took this decision on 12 December 2026 against the
+recommendation of the analysis above, which was mutual TLS first.
 
-- TLS 1.3 only, no session tickets, no resumption, no early data, a short
-  certificate chain limit. The bridge presents a server certificate whose
-  key is in the image.
-- The operator presents a client certificate. It must chain to an operator
-  CA pinned in the image, **and** the SHA-256 fingerprint of its public
-  key must be listed in the bridge's configuration against the device it
-  may reach. Authorisation is by key, not by a name in the certificate.
-- Certificate validity dates are not checked, for the reason given in
-  ADR-0011. An operator is removed by removing the fingerprint and
-  shipping a new image.
-- The bridge is built on the OpenSSL 3.5 port of ADR-0017, never on
-  OpenSSL 1.1.1w.
+The port:
+
+- libssh 0.12.2 or the newest patch release of the 0.12 series at the
+  time of porting, fetched from upstream and pinned by content hash in the
+  same way as the OpenSSL port
+  ([ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md),
+  [ADR-0008](0008-pin-upstream-by-commit-and-hash.md)). It joins
+  `pins.env`, the SBOM and the dependency audit.
+- Built as a server on the OpenSSL back end only. Left out: SFTP, SCP,
+  GSSAPI, compression, packet capture, PKCS#11, the FIDO2 client code,
+  DH group exchange, the libgcrypt and Mbed TLS back ends.
+- The port lands as its own pull request with a QEMU scenario that proves
+  an SSH login, before any device is attached to it.
+
+The SSH service:
+
+- Public-key authentication only. Passwords, keyboard-interactive,
+  host-based and GSSAPI authentication are off, as is the `none` method.
+- One `session` channel per connection, attached to one device's terminal
+  session. Requests for exec, subsystems, environment variables, port
+  forwarding in either direction, agent forwarding and X11 are refused.
+- An Ed25519 host key in the image. The operator pins it in
+  `known_hosts`. SSH certificates are not used, so the console path needs
+  no certificate authority and does not depend on the endpoint's clock.
+- A short list of modern algorithms with strict key exchange. The list,
+  and whether it includes a post-quantum hybrid, is fixed in M5 against
+  what the build provides.
+- Limits on unauthenticated connections, authentication attempts and
+  handshake time, set in M5.
+
+Authorisation:
+
+- The image lists the operators' public keys and, for each, the devices it
+  may reach. The SSH user name selects the device; a key is accepted only
+  for a device on its list. Authorisation is by key, never by the name
+  alone.
+- FIDO2 security keys (`sk-ssh-ed25519@openssh.com`) are the recommended
+  operator credential. M5 must show that the server enforces the
+  user-presence flag; until then that property is not claimed.
+- An operator is removed by removing the key and shipping a new image
+  ([ADR-0007](0007-static-single-purpose-images.md)).
 
 Replaceable transport:
 
 - The transport code exposes three things to the rest of the bridge: the
-  fingerprint of the authenticated peer key, a byte stream in each
-  direction, and close. No code above that interface includes a TLS
-  header.
+  fingerprint of the authenticated peer key together with the device asked
+  for, a byte stream in each direction, and close. No code above that
+  interface includes a libssh header.
 - Authorisation, the relay to the terminal session and the audit records
   are written against that interface as Genode-free, host-tested logic
   ([coding rules](../coding-rules.md)).
-- The policy is a list of operator keys and the device each may reach.
-  That is the shape of an SSH `authorized_keys` file, so the same policy
-  serves either transport.
-
-SSH is deferred, not rejected. It is revisited, in a record of its own,
-when either Genode ships a maintained SSH server again, or use of the
-product shows that the operator-side advantages of SSH are worth owning a
-libssh port. It would then be a second transport behind the same
-interface.
-
-On the workstation the operator uses stock tools, `openssl s_client` or
-`socat`, through a wrapper script that the repository provides and
-documents with M5.
+- Mutual TLS is deferred, not rejected. The library for it is already in
+  the image. It would be a second transport behind the same interface and
+  needs a record of its own.
 
 ## Alternatives considered
 
-- **SSH on an own port of libssh 0.12.** The strongest alternative and the
-  maintainer's initial preference. It gives the better operator
-  experience: `ssh` is on every workstation, handles the terminal
-  correctly, needs no CA, and supports FIDO2 keys that require a touch per
-  login, which is the best practical defence against a stolen operator
-  credential. It also keeps X.509 parsing off the inbound port. Not chosen
-  for the first version because Genode offers nothing to build on: the
-  project would add and maintain a second protocol library of roughly
-  100,000 lines on its most exposed port, with one maintainer, where the
-  TLS library is already carried, pinned and audited. Starting with TLS
-  costs SSH nothing: the port would be the same work later as now.
+- **Mutual TLS on the OpenSSL 3.5 port, SSH possibly later.** Recommended
+  by the analysis: no new dependency, the same library, CA and code
+  pattern as the log forwarder, and a few hundred lines of own transport
+  code. Not chosen by the maintainer. What SSH offers in exchange is
+  stated in the comparison: `ssh` on every workstation with correct
+  terminal handling, FIDO2 keys that need a touch per login, no CA on the
+  console path, and no X.509 parsing on the inbound port.
+- **Mutual TLS in M5 and SSH in a following milestone.** Not chosen: it
+  ends with the same libssh port and both transports to maintain.
 - **Reviving Genode's removed `ssh_server`.** Rejected. It is 3,881 lines
   built for a broader purpose (SFTP, passwords, dynamic terminals),
-  written against an older libssh and an XML configuration. A purpose-made
-  front end would be smaller than the adaptation.
+  written against libssh 0.8 and an XML configuration. A purpose-made
+  front end is smaller than the adaptation. Its handling of libssh's
+  event loop remains useful reference material.
 - **OpenSSH `sshd` or Dropbear.** Rejected: both need a Unix process
   environment inside the image, which contradicts
   [ADR-0007](0007-static-single-purpose-images.md), and Genode's own
   OpenSSH package does not claim a working server.
 - **wolfSSH.** Rejected: it brings a second cryptographic library.
-- **WireGuard in front of `tcp_terminal`.** The least own code, but
-  rejected as the sole control: Genode's port is explicitly not
-  recommended for security-critical use, it authenticates a tunnel rather
-  than an operator, and it gives no per-device authorisation. It could
-  later wrap the TLS service as a second layer; that is not decided here.
-- **Supporting TLS and SSH from the start.** Rejected: twice the exposed
-  code before the first console session has been served.
+- **WireGuard in front of `tcp_terminal`.** Rejected as the sole control:
+  Genode's port is explicitly not recommended for security-critical use,
+  it authenticates a tunnel rather than an operator, and it gives no
+  per-device authorisation.
 
 ## Consequences
 
-- No new dependency. One cryptographic library, one CA and one credential
-  pattern cover logs and console sessions.
-- The operator's client is less convenient than `ssh`. Raw terminal mode,
-  the escape character and the certificate options have to be wrapped in a
-  script, and a hardware-held key needs a PKCS#11 token rather than a
-  FIDO2 key. This is the main cost of the decision.
-- OpenSSL's TLS server and X.509 parser face the development network
-  before authentication. The project now has to take OpenSSL 3.5 patch
-  releases promptly, not merely before an exception expires; the
-  dependency audit remains the alarm ([CI controls](../ci.md)).
-- The port builds without assembler code, and its portable C code is not
-  reviewed for timing behaviour
-  ([limitations](../limitations.md), entry 15). For a client that mattered
-  little. A server signs with a long-term key on request, so the key type
-  for the bridge must be chosen with that in mind in M5.
-- The untraced `Bit_array: invalid clear` error (limitations, entry 24)
-  should be traced before an inbound service relies on the same C library
-  and network path.
-- The port has post-quantum key exchange switched off. Whether console
-  sessions need protection against later decryption of recorded traffic
-  is an open item for M5; OpenSSL 3.5 can provide a hybrid group if the
-  feature set is extended.
-- Certificate expiry has no effect on the endpoint. The fingerprint list
-  in the image is the revocation mechanism, which makes every operator
-  change an image build.
-- If SSH is added later, the libssh port, its upstream tracking and a
-  second set of protocol tests arrive with it. The interface above keeps
-  that addition from reaching authorisation, relay and audit code.
+- The operator uses the stock `ssh` client, can hold the key on a FIDO2
+  token, and needs no certificate for the console path. The CA remains
+  necessary for the log forwarder only.
+- Postern now maintains a second ported library, roughly 74,000 to
+  112,000 lines, on its most exposed port. Each libssh security release
+  has to be taken promptly; the dependency audit is the alarm
+  ([CI controls](../ci.md)). libssh's record shows that such releases
+  are regular.
+- No console session can be served before the port works. M5 grows by
+  the port, its build rules and its tests, and the risks of that work are
+  open: libssh builds with CMake, its event loop needed patches in
+  Genode's former port, and it expects POSIX threads.
+- The OpenSSL feature set may have to grow. libssh's OpenSSL back end
+  compiles its Diffie-Hellman code unconditionally, and the port switches
+  DH off; either the port's features are extended or libssh is patched.
+  Every such change goes through the platform record.
+- The SSH protocol has more features than the bridge needs. Each one that
+  is switched off needs a test that shows it stays off.
+- The untraced `Bit_array: invalid clear` error
+  ([limitations](../limitations.md), entry 24) should be traced before an
+  inbound service relies on the same C library and network path.
+- The OpenSSL port builds without assembler code and its portable C code
+  is not reviewed for timing behaviour (limitations, entry 15). The host
+  key signs on request from unauthenticated peers, so this now matters
+  more than it did for a TLS client.
+- Memory-safety defects in libssh before authentication remain the main
+  residual risk (threat T9). They are contained, not removed, by running
+  the bridge as a confined component whose only resources are the one
+  inbound port and the terminal sessions of the devices
+  ([ADR-0010](0010-default-deny-network-through-nic-router.md)).
 
 ## References
 
 - [ADR-0009](0009-first-product-secure-console-server.md),
+  [ADR-0010](0010-default-deny-network-through-nic-router.md),
   [ADR-0011](0011-syslog-over-tls-to-rsyslog.md),
   [ADR-0016](0016-openssl-1-1-1w-for-lab-use-only.md),
   [ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md);
@@ -229,7 +248,8 @@ documents with M5.
   [`repos/dde_linux/src/app/wireguard/README`](https://codeberg.org/genodelabs/genode/src/tag/26.11/repos/dde_linux/src/app/wireguard/README),
   `repos/gems/src/server/tcp_terminal/README`.
 - libssh [CHANGELOG](https://gitlab.com/libssh/libssh-mirror/-/blob/stable-0.12/CHANGELOG),
-  versions 0.12.0 to 0.12.2.
+  versions 0.12.0 to 0.12.2; libssh 0.12.2 source, `src/CMakeLists.txt`
+  (back ends and options) and `src/pki.c` (security-key signatures).
 - OpenSSH release notes [9.8](https://www.openssh.com/txt/release-9.8) and
   [10.0](https://www.openssh.com/txt/release-10.0); OpenSSH 10.3p1 source,
   `sshd.c` and `sshd-session.c`.
