@@ -14,6 +14,7 @@ plan and is marked as such.
 | Read the results of the scheduled security scans | Weekly, after the Monday run | [CI controls](ci.md) |
 | Fix or record broken external links | When the weekly link check opens its issue | [Documentation guide](documentation.md) |
 | Review the Genode pin | At each Genode release: February, May, August, November | "Moving the Genode pin" below |
+| Move the OpenSSL pin | At each OpenSSL 3.5 patch release, and at once when the dependency audit reports a critical or high finding against the pinned version | [Build guide](build.md#changing-pinned-inputs). The project maintains this port itself ([ADR-0017](adr/0017-own-port-of-openssl-3-5-for-tls.md)) |
 | Review the limitations register | At each Genode release, and at each milestone | Every entry has a "revisit when". Remove what no longer holds; add what was learnt |
 | Review the exception register | Monthly, and before any release | [CI controls](ci.md), "Exception register". Expired entries are removed or renewed in a pull request |
 | Update the pinned lint and scan binaries | Quarterly, and on a security advisory for one of them | `tool/ci/tools.env`: version and checksum together, checksum from the upstream release page |
@@ -33,9 +34,9 @@ Operationally:
   components, so the maintainer reads the release notes and the upstream
   issue tracker at each review.
 - The third-party ports carry their own histories. At each review, check
-  the pinned versions of the Linux driver sources, lwIP, the C library and,
-  once it is in the build, the TLS library against their upstream
-  advisories.
+  the pinned versions of the Linux driver sources, lwIP and the C library
+  against their upstream advisories. OpenSSL has its own row in the table
+  above.
 
 ### Handling a vulnerability report
 

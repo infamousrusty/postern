@@ -32,13 +32,15 @@ fi
 # --- third-party ports, verified against the pinned hashes ---------------
 # nova, grub2: kernel and boot loader. linux: PC network driver (M3).
 # libc, lwip: TCP/IP for own components (M3). jitterentropy: entropy source
-# of the Linux driver environment and of OpenSSL. openssl-minimal: TLS for
-# the log forwarder (M4). A port is fetched only if the directory
-# named by its pinned hash is missing, so later runs work offline.
+# of the Linux driver environment and of OpenSSL. openssl: TLS for the log
+# forwarder (M4), from the port description in repos/endpoint/ports. A
+# port is fetched only if the directory named by its pinned hash is
+# missing, so later runs work offline.
 for port in "$PORT_NOVA" "$PORT_GRUB2" "$PORT_LINUX" "$PORT_LIBC" \
 	"$PORT_LWIP" "$PORT_JITTERENTROPY" "$PORT_OPENSSL"; do
 	if [ ! -d "$work/genode/contrib/$port" ]; then
-		"$work/genode/tool/ports/prepare_port" "${port%-*}"
+		"$work/genode/tool/ports/prepare_port" "${port%-*}" \
+			REPOSITORIES="$(printf '%s ' "$work"/genode/repos/*/) $root/repos/endpoint"
 	fi
 	if [ ! -d "$work/genode/contrib/$port" ]; then
 		echo "Error: port $port missing; upstream hash differs from pin" >&2

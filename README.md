@@ -56,7 +56,7 @@ every known weakness and when it is revisited.
 | M1: isolation demonstrated in QEMU | Passing |
 | M2: same image on the M920q | Not started (hardware not yet bought) |
 | M3: network driver, default-deny routing, lwIP client | Passing in QEMU; not yet run on the M920q |
-| M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers. Lab networks only until the TLS library is replaced ([ADR-0016](docs/adr/0016-openssl-1-1-1w-for-lab-use-only.md)) |
+| M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers; not yet run against the operator's servers |
 | M5: console bridge for attached serial and USB-serial devices | Planned |
 
 ## Quick start
