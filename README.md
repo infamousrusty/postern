@@ -1,11 +1,53 @@
 # Postern
 
-A single-purpose, statically configured network endpoint built on the
-[Genode OS Framework](https://genode.org) with the NOVA kernel. Target
-hardware: Lenovo ThinkCentre M920q Tiny (Intel VT-d, I219-LM Ethernet).
+[![CI](https://github.com/infamousrusty/postern/actions/workflows/ci.yml/badge.svg)](https://github.com/infamousrusty/postern/actions/workflows/ci.yml)
+[![Quality](https://github.com/infamousrusty/postern/actions/workflows/quality.yml/badge.svg)](https://github.com/infamousrusty/postern/actions/workflows/quality.yml)
+[![Security](https://github.com/infamousrusty/postern/actions/workflows/security.yml/badge.svg)](https://github.com/infamousrusty/postern/actions/workflows/security.yml)
+[![Docs](https://github.com/infamousrusty/postern/actions/workflows/docs.yml/badge.svg)](https://github.com/infamousrusty/postern/actions/workflows/docs.yml)
 
-The repository was called `seL4` until 12 December 2026: the project
-evaluated seL4 Microkit first and then moved to Genode.
+A single-purpose, statically configured network endpoint built on the
+[Genode OS Framework](https://genode.org) with the NOVA kernel. The first
+product is a secure console server: an operator connects from a
+workstation and reaches the serial and USB-serial devices plugged into the
+endpoint. Target hardware: Lenovo ThinkCentre M920q Tiny (Intel VT-d, I219-LM
+Ethernet).
+
+A postern is a small side gate in a fortification: one narrow, guarded way
+in.
+
+> **Early development. Not deployable.** Two demonstration scenarios run in
+> an emulator. The console-server functions are not built, nothing has run
+> on the target hardware, there are no releases, and nothing here has had
+> an independent security review.
+
+## What it is
+
+- One static boot image per purpose. The image holds the kernel, a fixed
+  set of components and one configuration that lists every component, its
+  memory budget and every service it may use. Nothing is installed or
+  started at run time, and nothing persists across a restart.
+- Default deny, twice. A component gets a service only if the configuration
+  routes it there, and a packet passes only if the network policy names its
+  destination.
+- Untrusted drivers. Device drivers and protocol stacks run as ordinary
+  components, confined by routing, quotas and, on hardware, the IOMMU.
+- Built from pinned source. Upstream Genode is referenced by commit, every
+  download is verified by hash, and every component in the image is built
+  from source.
+
+## What it is not
+
+- Not formally verified. The project evaluated seL4 with the Microkit
+  first and moved to Genode; the repository was called `seL4` until 12
+  December 2026. [ADR-0002](docs/adr/0002-genode-instead-of-sel4-microkit.md)
+  records why and what was given up.
+- Not memory safe by language. Own components are C++ under strict rules
+  ([ADR-0005](docs/adr/0005-cpp-under-adapted-power-of-ten.md)).
+- Not a general-purpose operating system, and not a distribution of Genode.
+
+The [threat model](docs/security/threat-model.md) states what is defended
+and what is not. The [limitations register](docs/limitations.md) lists
+every known weakness and when it is revisited.
 
 ## Status
 
@@ -14,7 +56,8 @@ evaluated seL4 Microkit first and then moved to Genode.
 | M1: isolation demonstrated in QEMU | Passing |
 | M2: same image on the M920q | Not started (hardware not yet bought) |
 | M3: network driver, default-deny routing, lwIP client | Passing in QEMU; not yet run on the M920q |
-| M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers; not yet run against the operator's servers |
+| M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers. Lab networks only until the TLS library is replaced ([ADR-0016](docs/adr/0016-openssl-1-1-1w-for-lab-use-only.md)) |
+| M5: console bridge for attached serial and USB-serial devices | Planned |
 
 ## Quick start
 
@@ -47,56 +90,38 @@ Each test target exits 0 and prints `M1 passed`, `M3 passed` or `M4 passed` when
 succeeds. The first run downloads about 160 MB of Linux sources and builds
 the network driver, which takes several minutes.
 
-## What M1 shows
+## What the scenarios show
 
-Three components of this project run under Genode's `init` on NOVA:
+- **M1, isolation.** A component with no route to a service is denied the
+  session. A component that exhausts its memory budget stalls inside that
+  budget while the others carry on. A server rejects out-of-range input.
+- **M3, network.** The network driver runs alone with no IP address. A
+  client reaches the one destination the router's policy names; probes to
+  another port, another address and another protocol are dropped, with a
+  live peer behind the forbidden TCP destinations.
+- **M4, time and logs.** An own log forwarder sends every component's log
+  as RFC 5424 syslog over TLS 1.3 to one receiver, checked against a pinned
+  CA, with a client certificate. Impostor receivers are refused and get no
+  data; an outage costs a bounded, reported number of lines. Only the log
+  flow and the SNTP flow leave the router.
 
-- `m1_server` offers an `Adder` session and validates every operand.
-- `m1_client` is the only component routed to that service. It completes six
-  rounds of one valid and one deliberately invalid request.
-- `m1_rogue` has no route to the service and a 2 MiB RAM quota. Its session
-  request is denied by init, and its attempt to allocate beyond its quota
-  leaves it blocked while the client and server carry on.
+Pass criteria, evidence and what the tests do not show are in
+[docs/testing](docs/testing/README.md).
 
-The scenario and its pass criteria are in
-[`repos/endpoint/run/m1.run`](repos/endpoint/run/m1.run). Init's
-configuration has no default route: every service a component may use is
-listed explicitly.
+## Documentation
 
-## What M3 shows
-
-The network path consists of three parts, each in its own component:
-
-- `pc_nic`, Genode's PC network driver built from Linux driver sources. It
-  has access to the Ethernet device only, through the platform driver, and
-  passes frames to the NIC router. It has no IP address.
-- `nic_router`, Genode's NIC router, which holds the network policy. The
-  client's domain has one rule: TCP to one address and port. Everything
-  else from the client is dropped, and nothing can be initiated towards it.
-- `m3_client`, a component of this project that uses lwIP. It probes the
-  allowed destination and three forbidden ones (another port, another
-  address, UDP) and checks each outcome.
-
-An echo service listens behind every probed TCP destination, so a probe
-without a reply shows a drop by the router rather than a missing peer. The
-scenario and its pass criteria are in
-[`repos/endpoint/run/m3.run`](repos/endpoint/run/m3.run). As in M1, init's
-configuration has no default route.
-
-## What M4 shows
-
-`log_forwarder`, a component of this project, receives the log output of
-the other components and sends it as RFC 5424 syslog over TLS 1.3 to one
-receiver, authenticating it against a pinned CA and presenting a client
-certificate. Genode's `sntp_client` supplies the time. The NIC router
-allows exactly two outbound flows: the forwarder to the log receiver and
-the SNTP client to the time server.
-
-The test stops the receiver, puts two impostors in its place and brings it
-back, and checks that components keep running, that the impostors are
-refused and get no data, and that the number of lines lost during the
-outage is reported. Design, configuration and the receiver-side rsyslog
-setup are in [`docs/log-forwarder.md`](docs/log-forwarder.md).
+| Topic | Document |
+| --- | --- |
+| How the system is put together | [Architecture overview](docs/architecture/README.md) |
+| What it defends against | [Threat model](docs/security/threat-model.md), [limitations register](docs/limitations.md) |
+| Why it is built this way | [Architecture decision records](docs/adr/README.md) |
+| Building and developing | [Build guide](docs/build.md), [coding rules](docs/coding-rules.md) |
+| Hardware | [Hardware guide](docs/hardware.md) |
+| Tests | [Testing](docs/testing/README.md) |
+| Maintenance and deployment planning | [Operations](docs/operations.md) |
+| Pinned inputs | [Platform record](docs/platform-record.md) |
+| CI and repository controls | [CI controls](docs/ci.md), [repository settings](docs/repo-settings.md) |
+| Everything | [Documentation index](docs/README.md) |
 
 ## Layout
 
@@ -104,15 +129,28 @@ setup are in [`docs/log-forwarder.md`](docs/log-forwarder.md).
 | --- | --- |
 | `pins.env` | Pinned Genode commit, toolchain checksum, port hashes |
 | `repos/endpoint/` | Genode source repository with this project's components and run scripts |
-| `tool/` | Setup, test and analysis scripts |
+| `tool/` | Setup, test, analysis, lint and documentation scripts |
 | `tool/ci/` | Pinned, checksum-verified lint and scan tools |
-| `docs/` | Platform record, coding rules, known limitations, [CI controls](docs/ci.md), [repository settings](docs/repo-settings.md) |
+| `docs/` | Documentation, starting at [docs/README.md](docs/README.md) |
 | `work/` | Created by `make setup`; upstream Genode checkout and build directory (not committed) |
 
 Upstream Genode is referenced by commit and never copied into this
 repository.
 
+## Contributing
+
+Changes reach `main` only through pull requests that pass every check. See
+[CONTRIBUTING.md](CONTRIBUTING.md). The project has one maintainer; what
+that means for review is recorded in
+[ADR-0013](docs/adr/0013-pull-requests-only-single-maintainer.md).
+
+## Security
+
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Do not open a public issue for a suspected vulnerability.
+
 ## Licence
 
 Own code is licensed under the GNU Affero General Public License version 3
-(`AGPL-3.0-only`), matching Genode. See [LICENSE](LICENSE).
+(`AGPL-3.0-only`), matching Genode. See [LICENSE](LICENSE) and
+[ADR-0006](docs/adr/0006-agpl-3-0-only-for-own-code.md).

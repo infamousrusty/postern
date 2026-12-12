@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Documentation maintenance (docs/documentation.md). Deterministic checks
+# only: nothing here writes to the repository.
+#
+#   docs            generated indexes are current, decision records are well
+#                   formed, every local link and anchor resolves
+#   docs-impact     a pull request that changes architecture, policy or
+#                   pinned inputs also changes documentation, unless a
+#                   maintainer applied the label docs-not-needed
+#   external-links  weekly request of every external link; a failure opens
+#                   or updates one tracking issue
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: "43 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docs:
+    name: docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Self-test of the checks
+        run: tool/docs.sh selftest
+      - name: Indexes, decision records and local links
+        run: tool/docs.sh check
+
+  docs-impact:
+    name: docs-impact
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Documentation impact
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DOCS_IMPACT_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: tool/docs.sh impact "$BASE_SHA" "$HEAD_SHA"
+
+  external-links:
+    name: external-links
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: External links
+        run: tool/docs.sh links-external
+
+  # The only job with a write permission. It checks nothing out and runs no
+  # code from the repository: it reports the failed run in one issue.
+  report-broken-links:
+    name: report-broken-links
+    needs: external-links
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # open or comment on the tracking issue
+    steps:
+      - name: Open or update the tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: "Documentation: broken external links"
+        run: |
+          body="The weekly link check found external links that no longer resolve. Details: $RUN_URL"
+          number="$(gh issue list --state open --search "in:title \"$TITLE\"" \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
