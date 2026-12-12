@@ -5,11 +5,33 @@ values. Paths are GitHub web UI paths under the repository's **Settings**
 unless stated. Commands use the GitHub CLI and take the repository from the
 current checkout, so they survive a rename.
 
-Plan constraint: on a personal GitHub Free account, rulesets, branch
-protection, code scanning, secret scanning, push protection, private
-vulnerability reporting and artifact attestations are available for public
-repositories only. While the repository is private, sections 2, 4 and parts
-of 5 cannot be applied.
+## What the plan changes
+
+The account is on GitHub Pro and the repository is public. For a public
+repository Pro unlocks nothing that Free lacked, so no workflow, scan or
+check depends on it. It matters only if the repository is made private
+again:
+
+| Feature | Public, any plan | Private on Pro | Private on Free |
+| --- | --- | --- | --- |
+| Rulesets, protected branches, code owners, required reviewers | Yes | Yes | No |
+| Environments with secrets and deployment branch rules | Yes | Yes | No |
+| Environment required reviewers and wait timers | Yes | No | No |
+| Pages, wikis | Yes | Yes | No |
+| Actions minutes on standard runners | Unmetered | 3,000 a month | 2,000 a month |
+| CodeQL code scanning, dependency review | Yes | No, needs GitHub Code Security | No |
+| Secret scanning, push protection | Yes | No, needs GitHub Secret Protection | No |
+| Private vulnerability reporting | Yes | No | No |
+| Artifact attestations | Yes | No, needs Enterprise Cloud | No |
+
+GitHub Code Security and Secret Protection are separate paid products and
+are not part of Pro. The CodeQL, Scorecard and dependency review jobs
+therefore stay conditional on the repository being public and skip
+themselves otherwise.
+
+Pro does not change the single-maintainer limits either: GitHub does not let
+an author approve their own pull request, so required approvals stay at 0
+and code owner review stays off (residual risk R1 in [ci.md](ci.md)).
 
 ## 1. General
 
