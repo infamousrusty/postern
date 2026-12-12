@@ -12,68 +12,58 @@ build { core init timer lib/ld app/m1_server app/m1_client app/m1_rogue }
 
 create_boot_directory
 
+# The init configuration has no default route: every service a component
+# may use is listed explicitly (default deny).
 install_config {
-<config>
-	<parent-provides>
-		<service name="ROM"/>
-		<service name="IRQ"/>
-		<service name="IO_MEM"/>
-		<service name="IO_PORT"/>
-		<service name="PD"/>
-		<service name="RM"/>
-		<service name="CPU"/>
-		<service name="LOG"/>
-	</parent-provides>
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
 
-	<!--
-	  No default route: every service a component may use is listed
-	  explicitly below (default deny).
-	-->
-	<default caps="100" ram="1M"/>
++ default | caps: 100 | ram: 1M
 
-	<start name="timer">
-		<provides> <service name="Timer"/> </provides>
-		<route>
-			<service name="ROM">     <parent/> </service>
-			<service name="PD">      <parent/> </service>
-			<service name="CPU">     <parent/> </service>
-			<service name="LOG">     <parent/> </service>
-			<service name="IRQ">     <parent/> </service>
-			<service name="IO_PORT"> <parent/> </service>
-			<service name="IO_MEM">  <parent/> </service>
-		</route>
-	</start>
++ start timer
+  + provides | + service Timer
+  + route
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service LOG     | + parent
+    + service IRQ     | + parent
+    + service IO_PORT | + parent
+    + service IO_MEM  | + parent
 
-	<start name="m1_server">
-		<provides> <service name="Adder"/> </provides>
-		<route>
-			<service name="ROM"> <parent/> </service>
-			<service name="PD">  <parent/> </service>
-			<service name="CPU"> <parent/> </service>
-			<service name="LOG"> <parent/> </service>
-		</route>
-	</start>
++ start m1_server
+  + provides | + service Adder
+  + route
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
 
-	<start name="m1_client">
-		<route>
-			<service name="Adder"> <child name="m1_server"/> </service>
-			<service name="Timer"> <child name="timer"/>     </service>
-			<service name="ROM">   <parent/> </service>
-			<service name="PD">    <parent/> </service>
-			<service name="CPU">   <parent/> </service>
-			<service name="LOG">   <parent/> </service>
-		</route>
-	</start>
++ start m1_client
+  + route
+    + service Adder | + child m1_server
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
 
-	<start name="m1_rogue" ram="2M">
-		<route>
-			<service name="ROM"> <parent/> </service>
-			<service name="PD">  <parent/> </service>
-			<service name="CPU"> <parent/> </service>
-			<service name="LOG"> <parent/> </service>
-		</route>
-	</start>
-</config>}
++ start m1_rogue | ram: 2M
+  + route
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+    + service LOG | + parent
+-
+}
 
 build_boot_image [build_artifacts]
 

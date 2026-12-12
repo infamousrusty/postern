@@ -17,7 +17,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q expect xorriso qemu-system-x86 clang-tools \
+          sudo apt-get install -y -q expect xorriso qemu-system-x86 clang-tools tcl \
             libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils
       - name: Build and run M1 in QEMU
         run: make m1

@@ -18,6 +18,7 @@ fi
 actual="$(git -C "$work/genode" rev-parse HEAD)"
 if [ "$actual" != "$GENODE_COMMIT" ]; then
 	echo "Error: Genode commit $actual does not match pin $GENODE_COMMIT" >&2
+	echo "If pins.env changed, remove $work and run again." >&2
 	exit 1
 fi
 
