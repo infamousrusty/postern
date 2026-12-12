@@ -1,0 +1,105 @@
+#
+# Milestone M1: isolation demonstrated in QEMU
+#
+# Three own components are started by init. Only the client is routed to
+# the server's Adder service. The rogue has no such route and a small RAM
+# quota. The test passes when the client completes all rounds AND the rogue
+# was denied the session AND the rogue ran into its RAM quota (init logs the
+# rogue's unanswered request for more RAM, or the rogue logs a refusal).
+#
+
+build { core init timer lib/ld app/m1_server app/m1_client app/m1_rogue }
+
+create_boot_directory
+
+install_config {
+<config>
+	<parent-provides>
+		<service name="ROM"/>
+		<service name="IRQ"/>
+		<service name="IO_MEM"/>
+		<service name="IO_PORT"/>
+		<service name="PD"/>
+		<service name="RM"/>
+		<service name="CPU"/>
+		<service name="LOG"/>
+	</parent-provides>
+
+	<!--
+	  No default route: every service a component may use is listed
+	  explicitly below (default deny).
+	-->
+	<default caps="100" ram="1M"/>
+
+	<start name="timer">
+		<provides> <service name="Timer"/> </provides>
+		<route>
+			<service name="ROM">     <parent/> </service>
+			<service name="PD">      <parent/> </service>
+			<service name="CPU">     <parent/> </service>
+			<service name="LOG">     <parent/> </service>
+			<service name="IRQ">     <parent/> </service>
+			<service name="IO_PORT"> <parent/> </service>
+			<service name="IO_MEM">  <parent/> </service>
+		</route>
+	</start>
+
+	<start name="m1_server">
+		<provides> <service name="Adder"/> </provides>
+		<route>
+			<service name="ROM"> <parent/> </service>
+			<service name="PD">  <parent/> </service>
+			<service name="CPU"> <parent/> </service>
+			<service name="LOG"> <parent/> </service>
+		</route>
+	</start>
+
+	<start name="m1_client">
+		<route>
+			<service name="Adder"> <child name="m1_server"/> </service>
+			<service name="Timer"> <child name="timer"/>     </service>
+			<service name="ROM">   <parent/> </service>
+			<service name="PD">    <parent/> </service>
+			<service name="CPU">   <parent/> </service>
+			<service name="LOG">   <parent/> </service>
+		</route>
+	</start>
+
+	<start name="m1_rogue" ram="2M">
+		<route>
+			<service name="ROM"> <parent/> </service>
+			<service name="PD">  <parent/> </service>
+			<service name="CPU"> <parent/> </service>
+			<service name="LOG"> <parent/> </service>
+		</route>
+	</start>
+</config>}
+
+build_boot_image [build_artifacts]
+
+append qemu_args " -nographic "
+
+run_genode_until "client: all rounds ok.*\n" 60
+
+# positive evidence that the rogue was contained
+foreach pattern {
+	{\[init\] .*m1_rogue: no route to service "Adder"}
+	{\[init -> m1_rogue\] rogue: Adder session denied}
+	{\[init -> m1_rogue\] rogue: allocating RAM beyond quota}
+	{(\[init\] child "m1_rogue" requests resources: ram_quota=|\[init -> m1_rogue\] rogue: allocation refused after)}
+} {
+	if {![regexp $pattern $output]} {
+		puts stderr "Error: missing expected output: $pattern"
+		exit 1
+	}
+}
+
+# negative evidence: no failure line from any component
+foreach pattern { {NOT denied} {NOT enforced} {FAILED} } {
+	if {[regexp $pattern $output]} {
+		puts stderr "Error: unexpected output: $pattern"
+		exit 1
+	}
+}
+
+puts "M1 passed"

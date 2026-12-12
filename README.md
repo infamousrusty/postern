@@ -17,9 +17,13 @@ and moved to Genode on 12 December 2026.
 
 ## Quick start
 
-Requirements: Ubuntu 24.04 (x86-64), `git curl make expect xorriso
-qemu-system-x86`, and sudo rights once to unpack the Genode toolchain into
-`/usr/local/genode`.
+Requirements: Ubuntu 24.04 (x86-64) and sudo rights once to unpack the
+Genode toolchain into `/usr/local/genode`. Packages:
+
+```sh
+sudo apt-get install git curl make expect xorriso qemu-system-x86 \
+    clang-tools libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils
+```
 
 ```sh
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
