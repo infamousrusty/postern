@@ -81,6 +81,8 @@ To start again from nothing, remove `work/`. The toolchain under
 | `repos/endpoint/` | This project's Genode source repository |
 | `repos/endpoint/include/` | Session interfaces shared between own components |
 | `repos/endpoint/src/app/<name>/` | One own component each: sources and `target.mk` |
+| `repos/endpoint/ports/` | Port descriptions of third-party sources the project pins itself: OpenSSL |
+| `repos/endpoint/lib/` | Build descriptions of the libraries built from those ports |
 | `repos/endpoint/run/<scenario>.run` | A scenario: what to build, the init configuration, the QEMU arguments and the pass criteria |
 | `tool/` | Setup, run, analysis, lint and documentation scripts |
 | `tool/ci/` | Pinned, checksum-verified lint and scan tools |
@@ -162,6 +164,24 @@ To move the Genode pin:
    release".
 6. Open a pull request that states where each new value comes from and how
    it was verified.
+
+To move the OpenSSL pin (the project's own port,
+[ADR-0017](adr/0017-own-port-of-openssl-3-5-for-tls.md)):
+
+1. Read the release notes of the new OpenSSL 3.5 patch release.
+2. In `repos/endpoint/ports/openssl.port`, change `VERSION` and
+   `SHA(openssl)`. Take the SHA-256 from the `.sha256` file published
+   beside the tarball on the OpenSSL project's release page and compare it
+   with the downloaded file.
+3. Run `work/genode/tool/ports/update_hash openssl
+   REPOSITORIES=$PWD/repos/endpoint`, copy the new content of
+   `repos/endpoint/ports/openssl.hash` into `PORT_OPENSSL` in `pins.env`,
+   and run `make setup`.
+4. Run `tool/openssl-sources.sh` and review the diff of the source lists
+   under `repos/endpoint/lib/mk/`.
+5. Run `make m4 test analyze tidy lint` and `tool/audit.sh`.
+6. Update the [platform record](platform-record.md) and limitations
+   register entry 15, and open a pull request as above.
 
 ## Troubleshooting
 

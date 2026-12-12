@@ -57,7 +57,6 @@ build {
 	server/report_rom driver/acpi app/pci_decode driver/platform/pc
 	driver/nic/pc server/nic_router
 	lib/libc lib/libm lib/vfs lib/vfs_lwip lib/vfs_jitterentropy
-	lib/libssl-minimal lib/libcrypto-minimal
 	app/sntp_client
 	app/log_forwarder app/m4_chatter app/m3_client
 }
@@ -346,13 +345,13 @@ wait_lines 120
 # --- phase C: impostors -----------------------------------------------------
 svc impostor-start rogue
 wait_for {\[init -> log_forwarder\] receiver down: server certificate rejected \([^\n]*\)} 30
-if {[regexp {rejected \(Hostname mismatch\)} $output]} { fail "rogue CA not detected" }
+if {[regexp {rejected \([Hh]ostname mismatch\)} $output]} { fail "rogue CA not detected" }
 svc impostor-stop
 impostor_got_nothing
 wait_for {\[init -> log_forwarder\] receiver down: receiver unreachable} 30
 
 svc impostor-start wrongname
-wait_for {\[init -> log_forwarder\] receiver down: server certificate rejected \(Hostname mismatch\)} 30
+wait_for {\[init -> log_forwarder\] receiver down: server certificate rejected \([Hh]ostname mismatch\)} 30
 svc impostor-stop
 impostor_got_nothing
 

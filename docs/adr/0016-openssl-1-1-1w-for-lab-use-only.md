@@ -1,6 +1,6 @@
 # ADR-0016: OpenSSL 1.1.1w for lab use only
 
-- Status: Accepted
+- Status: Superseded by [ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md)
 - Date: 2026-12-12
 - Deciders: maintainer
 

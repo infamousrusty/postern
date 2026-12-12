@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 TARGET = log_forwarder
 SRC_CC = main.cc tls_link.cc
-LIBS   = base libc libssl-minimal libcrypto-minimal
+LIBS    = base libc libssl3 libcrypto3
 
 INC_DIR += $(PRG_DIR)
 
