@@ -1,11 +1,11 @@
-# Genode network endpoint
+# Postern
 
 A single-purpose, statically configured network endpoint built on the
 [Genode OS Framework](https://genode.org) with the NOVA kernel. Target
 hardware: Lenovo ThinkCentre M920q Tiny (Intel VT-d, I219-LM Ethernet).
 
-The repository name is historical. The project evaluated seL4 Microkit first
-and moved to Genode on 12 December 2026.
+The repository was called `seL4` until 12 December 2026: the project
+evaluated seL4 Microkit first and then moved to Genode.
 
 ## Status
 
@@ -34,6 +34,7 @@ driver is built from.
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make m3        # the same for M3
 make analyze   # Clang static analyser over own components
+make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 
 Each test target exits 0 and prints `M1 passed` or `M3 passed` when the test
@@ -83,7 +84,8 @@ configuration has no default route.
 | `pins.env` | Pinned Genode commit, toolchain checksum, port hashes |
 | `repos/endpoint/` | Genode source repository with this project's components and run scripts |
 | `tool/` | Setup, test and analysis scripts |
-| `docs/` | Platform record, coding rules, known limitations |
+| `tool/ci/` | Pinned, checksum-verified lint and scan tools |
+| `docs/` | Platform record, coding rules, known limitations, [CI controls](docs/ci.md), [repository settings](docs/repo-settings.md) |
 | `work/` | Created by `make setup`; upstream Genode checkout and build directory (not committed) |
 
 Upstream Genode is referenced by commit and never copied into this

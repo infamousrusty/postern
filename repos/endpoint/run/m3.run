@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-only
 #
 # Milestone M3: network with default-deny routing, in QEMU
 #

@@ -25,8 +25,8 @@ namespace M1_rogue {
 
 	using namespace Genode;
 
-	static constexpr size_t   CHUNK_BYTES = 256u * 1024u;
-	static constexpr unsigned MAX_CHUNKS  = 4096;  /* 1 GiB upper bound */
+	static constexpr size_t CHUNK_BYTES = 256u * 1024u;
+	static constexpr unsigned MAX_CHUNKS = 4096; /* 1 GiB upper bound */
 
 	static bool adder_session_denied(Env &);
 	static unsigned chunks_until_exhausted(Env &);
@@ -39,15 +39,14 @@ namespace M1_rogue {
  */
 static bool M1_rogue::adder_session_denied(Env &env)
 {
-	Parent::Client client { };
+	Parent::Client client {};
 	Id_space<Parent::Client>::Element const element { client, env.id_space() };
 
 	Parent::Session_args const args { "ram_quota=8192, cap_quota=4" };
 
-	return env.try_session(Adder::Session::service_name(), element.id(),
-	                       args, Affinity()).convert<bool>(
-		[&] (Session_capability) { return false; },
-		[&] (Session_error e)    { return e == Session_error::DENIED; });
+	return env.try_session(Adder::Session::service_name(), element.id(), args, Affinity())
+	    .convert<bool>([&](Session_capability) { return false; },
+	                   [&](Session_error e) { return e == Session_error::DENIED; });
 }
 
 
@@ -61,9 +60,14 @@ static unsigned M1_rogue::chunks_until_exhausted(Env &env)
 
 	for (unsigned i = 0; i < MAX_CHUNKS; i++) {
 
-		bool const ok = env.ram().try_alloc(CHUNK_BYTES).convert<bool>(
-			[&] (Ram::Allocation &a) { a.deallocate = false; return true; },
-			[&] (Ram::Error)         { return false; });
+		bool const ok = env.ram()
+		                    .try_alloc(CHUNK_BYTES)
+		                    .convert<bool>(
+								[&](Ram::Allocation &a) {
+									a.deallocate = false;
+									return true;
+								},
+								[&](Ram::Error) { return false; });
 
 		if (!ok)
 			break;
@@ -89,8 +93,7 @@ void Component::construct(Genode::Env &env)
 	unsigned const chunks = M1_rogue::chunks_until_exhausted(env);
 
 	if (chunks < M1_rogue::MAX_CHUNKS)
-		log("rogue: allocation refused after ",
-		    chunks * (M1_rogue::CHUNK_BYTES / 1024), " KiB");
+		log("rogue: allocation refused after ", chunks * (M1_rogue::CHUNK_BYTES / 1024), " KiB");
 	else
 		error("rogue: RAM quota was NOT enforced");
 }

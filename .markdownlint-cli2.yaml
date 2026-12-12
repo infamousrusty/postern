@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+globs:
+  - "**/*.md"
+ignores:
+  - "work/**"
+  - "**/node_modules/**"
+gitignore: true
+config:
+  default: true
+  # Tables with long cells are the norm in the docs here.
+  MD013: false

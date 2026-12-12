@@ -35,7 +35,7 @@ fi
 # of the Linux driver environment. A port is fetched only if the directory
 # named by its pinned hash is missing, so later runs work offline.
 for port in "$PORT_NOVA" "$PORT_GRUB2" "$PORT_LINUX" "$PORT_LIBC" \
-            "$PORT_LWIP" "$PORT_JITTERENTROPY"; do
+	"$PORT_LWIP" "$PORT_JITTERENTROPY"; do
 	if [ ! -d "$work/genode/contrib/$port" ]; then
 		"$work/genode/tool/ports/prepare_port" "${port%-*}"
 	fi
@@ -53,9 +53,9 @@ if [ ! -f "$work/build/etc/build.conf" ]; then
 fi
 # Genode repositories beyond base, os and demo, added once each
 for repo in "$work/genode/repos/pc" "$work/genode/repos/dde_linux" \
-            "$work/genode/repos/libports" "$root/repos/endpoint"; do
+	"$work/genode/repos/libports" "$root/repos/endpoint"; do
 	if ! grep -qxF "REPOSITORIES += $repo" "$work/build/etc/build.conf"; then
-		echo "REPOSITORIES += $repo" >> "$work/build/etc/build.conf"
+		echo "REPOSITORIES += $repo" >>"$work/build/etc/build.conf"
 	fi
 done
 

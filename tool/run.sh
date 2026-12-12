@@ -19,11 +19,13 @@ work="${WORK_DIR:-$root/work}"
 scenario="${1:-}"
 if [ ! -f "$root/repos/endpoint/run/$scenario.run" ]; then
 	echo "Usage: $0 <scenario>, one of:" >&2
-	ls "$root/repos/endpoint/run" | sed -n 's/\.run$//p' >&2
+	for run in "$root"/repos/endpoint/run/*.run; do
+		basename "$run" .run >&2
+	done
 	exit 2
 fi
 
 make -C "$work/build" -j"$(nproc)" "run/$scenario" KERNEL="$KERNEL" BOARD="$BOARD"
 payload="$(cd "$work/build/var/run/$scenario" && find . -type f | LC_ALL=C sort \
-           | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+	| xargs sha256sum | sha256sum | cut -d' ' -f1)"
 echo "$scenario payload hash: $payload"

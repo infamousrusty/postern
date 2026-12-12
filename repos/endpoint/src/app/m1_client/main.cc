@@ -15,12 +15,14 @@
 #include <timer_session/connection.h>
 #include <adder_session/connection.h>
 
-namespace M1_client { struct Main; }
+namespace M1_client {
+	struct Main;
+}
 
 
 struct M1_client::Main
 {
-	static constexpr unsigned ROUNDS          = 6;
+	static constexpr unsigned ROUNDS = 6;
 	static constexpr unsigned ROUND_PERIOD_US = 500u * 1000u;
 
 	Genode::Env &_env;
@@ -29,11 +31,10 @@ struct M1_client::Main
 	Timer::Connection _timer { _env };
 
 	unsigned _round = 0;
-	bool     _failed = false;
+	bool _failed = false;
 
-	Timer::Periodic_timeout<Main> _timeout {
-		_timer, *this, &Main::_handle_timeout,
-		Genode::Microseconds { ROUND_PERIOD_US } };
+	Timer::Periodic_timeout<Main> _timeout { _timer, *this, &Main::_handle_timeout,
+		                                     Genode::Microseconds { ROUND_PERIOD_US } };
 
 	/* one valid request must succeed with the right sum */
 	bool _valid_request_ok()
@@ -45,8 +46,7 @@ struct M1_client::Main
 	/* one out-of-range request must be rejected by the server */
 	bool _invalid_request_rejected()
 	{
-		Adder::Reply const reply =
-			_adder.checked_add(Adder::OPERAND_LIMIT + 1, 1);
+		Adder::Reply const reply = _adder.checked_add(Adder::OPERAND_LIMIT + 1, 1);
 		return !reply.ok;
 	}
 
@@ -68,7 +68,9 @@ struct M1_client::Main
 			Genode::log("client: all rounds ok");
 	}
 
-	Main(Genode::Env &env) : _env(env) { }
+	Main(Genode::Env &env)
+	: _env(env)
+	{}
 };
 
 

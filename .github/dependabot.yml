@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Update pull requests go through the same checks as any other change.
+# Not covered here, because Dependabot has no ecosystem for them: the Genode
+# commit, toolchain and ports in pins.env, and the release binaries in
+# tool/ci/tools.env. See docs/ci.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+  - package-ecosystem: pip
+    directory: /tool/ci
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+  - package-ecosystem: npm
+    directory: /tool/ci
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
