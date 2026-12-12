@@ -76,5 +76,6 @@ struct M1_client::Main
 
 void Component::construct(Genode::Env &env)
 {
-	static M1_client::Main const main(env);
+	/* not const: handlers registered by the constructor modify the object later */
+	static M1_client::Main main(env); // NOLINT(misc-const-correctness)
 }

@@ -76,5 +76,6 @@ struct Adder::Main
 
 void Component::construct(Genode::Env &env)
 {
-	static Adder::Main const main(env);
+	/* not const: handlers registered by the constructor modify the object later */
+	static Adder::Main main(env); // NOLINT(misc-const-correctness)
 }
