@@ -32,7 +32,9 @@
           { "context": "sbom-audit" },
           { "context": "pins" },
           { "context": "Analyze (c-cpp)" },
-          { "context": "Analyze (actions)" }
+          { "context": "Analyze (actions)" },
+          { "context": "docs" },
+          { "context": "docs-impact" }
         ]
       }
     }

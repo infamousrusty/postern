@@ -31,6 +31,7 @@ software emulation.
 | `make m1` | Builds and runs the isolation scenario in QEMU |
 | `make m3` | Builds and runs the network scenario in QEMU |
 | `make analyze` | Runs the Clang static analyser over own components |
+| `make tidy` | Runs clang-tidy over own components with the flags of the real build |
 | `make lint` | Runs every formatting, lint, workflow and secret check that CI runs |
 | `make format` | Rewrites own sources to satisfy the formatters |
 | `make docs` | Regenerates the documentation indexes |
@@ -112,8 +113,8 @@ To add a component:
 2. Add it to the `build` list and the init configuration of a run script.
    Give it explicit routes for every service it needs, and nothing more.
    There is no default route.
-3. Make sure the static analyser covers it (`tool/analyze.sh` names the
-   analysed targets).
+3. Nothing to do for the analysers: they find every component by its
+   `target.mk` (`tool/own-targets.sh`).
 4. Extend the scenario's pass criteria so that the test fails if the new
    component misbehaves. See [testing](testing/README.md#writing-a-scenario).
 5. Update the [architecture overview](architecture/README.md). If the
@@ -151,7 +152,7 @@ To move the Genode pin:
 3. Remove `work/` and run `make setup`. It stops at each port whose hash
    changed and names it. The new value is the content of that port's
    `.hash` file in the Genode checkout (`work/genode/repos/*/ports/`).
-4. Run `make m1 m3 analyze lint`.
+4. Run `make m1 m3 analyze tidy lint`.
 5. Update the [platform record](platform-record.md) and review each entry
    of the [limitations register](limitations.md) marked "each Genode
    release".

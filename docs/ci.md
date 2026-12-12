@@ -33,6 +33,7 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 02 | Workflow validation | actionlint, zizmor (pedantic persona, offline) | `quality.yml` / `lint` | Implemented |
 | 03 | Formatting | clang-format, shfmt | `quality.yml` / `lint` | Implemented |
 | 04 | Linting | ShellCheck, yamllint, markdownlint-cli2 | `quality.yml` / `lint` | Implemented |
+| 04 | Linting | Documentation: generated indexes current, decision records well formed, local links resolve; documentation impact of architecture-relevant changes ([documentation guide](documentation.md)) | `docs.yml` / `docs`, `docs-impact` | Implemented |
 | 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE` and clang-tidy, both with the compiler flags of the real build | `ci.yml` / `build-and-test` | Implemented |
 | 05 | Static analysis | cppcheck; Lizard for complexity and function length; textual checks for coding rules 3, 5, 8 and 9 | `quality.yml` / `lint` | Implemented |
 | 06 | Security analysis | Gitleaks over the full history | `security.yml` / `secrets` | Implemented |
@@ -63,9 +64,10 @@ analysis. Revisit if own code grows beyond what textual rules can police.
 ## Workflow hardening
 
 - Workflow-level `permissions: contents: read`. Write scopes are granted per
-  job and only where needed: `issues: write` for the release watch,
-  `security-events: write` for CodeQL and Scorecard uploads, `id-token:
-  write` for Scorecard's signed result.
+  job and only where needed: `issues: write` for the release watch and for
+  the report of dead documentation links, `security-events: write` for
+  CodeQL and Scorecard uploads, `id-token: write` for Scorecard's signed
+  result.
 - Actions pinned to full commit SHAs. All are GitHub-authored except
   `ossf/scorecard-action`.
 - Lint and scan tools are not consumed as third-party actions. They are

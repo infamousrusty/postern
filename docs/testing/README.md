@@ -14,8 +14,8 @@ tests themselves.
 | Level | What it checks | Command | State |
 | --- | --- | --- | --- |
 | Scenario (integration) | Security properties of a composed system, observed in QEMU | `make m1`, `make m3` | Built |
-| Static analysis | Defects in own C++ code | `make analyze` | Built |
-| Source checks | Formatting, lint, complexity limits, workflow audit, secrets | `make lint` | Built |
+| Static analysis | Defects in own C++ code | `make analyze`, `make tidy` | Built |
+| Source checks | Formatting, lint, complexity limits, coding-rule checks, workflow audit, secrets | `make lint` | Built |
 | Documentation checks | Indexes, decision records, links | `make docs-check` | Built |
 | Unit tests on the host | Logic that does not depend on Genode | | Planned |
 | Fuzzing | Parsers and session interfaces | | Planned |
