@@ -14,7 +14,7 @@
 
 ## Before opening a pull request
 
-On Ubuntu 24.04 with the packages listed in the README plus `clang-format`, `clang-tidy`, `cppcheck`, `jq`,
+On Ubuntu 24.04 with the packages listed in the README plus `clang-format`,
 `clang-tidy`, `cppcheck`, `jq`, `python3-venv` and `npm`:
 
 ```sh
