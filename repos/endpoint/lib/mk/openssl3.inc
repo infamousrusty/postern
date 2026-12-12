@@ -24,6 +24,11 @@ CC_OPT += -DOPENSSL_AES_CONST_TIME
 CC_OPT += -DOPENSSLDIR=\"/nonexistent\" -DENGINESDIR=\"/nonexistent\"
 CC_OPT += -DMODULESDIR=\"/nonexistent\"
 
+# fixed build information in place of the build date, see
+# src/lib/openssl3/buildinf.h
+CC_OPT += -DPLATFORM=\"platform:genode-x86_64\"
+CC_OPT += -DDATE=\"built-on:unspecified\"
+
 vpath %.c $(OPENSSL_SRC_DIR)
 
 # third-party C code: not held to the project's warning level

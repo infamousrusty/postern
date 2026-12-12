@@ -20,8 +20,8 @@ out="$root/repos/endpoint/lib/mk"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cp -a "$src" "$tmp/openssl"
-features="$(sed -n '/^OPENSSL_FEATURES :=/,/# end of OPENSSL_FEATURES/p' "$port.port" |
-	grep -o 'no-[a-z0-9_-]*' | tr '\n' ' ')"
+features="$(sed -n '/^OPENSSL_FEATURES :=/,/# end of OPENSSL_FEATURES/p' "$port.port" \
+	| grep -o 'no-[a-z0-9_-]*' | tr '\n' ' ')"
 # shellcheck disable=SC2086 # the feature list is meant to split into words
 (cd "$tmp/openssl" && perl Configure linux-x86_64 $features >/dev/null)
 
