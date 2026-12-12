@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# clang-tidy 18. Every enabled check is an error. Checks switched off
+# contradict Genode conventions that own code follows deliberately:
+# - misc-non-private-member-variables-in-classes: Genode composes
+#   components from structs with public members
+# - misc-include-cleaner: Genode headers are included by interface, not by
+#   the file that happens to declare a symbol
+# - misc-use-anonymous-namespace: Genode style uses 'static'
+# - bugprone-reserved-identifier, cert-dcl37-c, cert-dcl51-cpp: Genode's
+#   include-guard scheme (_INCLUDE__PATH__FILE_H_)
+# - performance-unnecessary-value-param: Genode passes capabilities and
+#   other small handle types by value
+# - performance-enum-size: enums cross the RPC interface, their size is
+#   chosen for the protocol and not for memory footprint
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  cppcoreguidelines-avoid-goto,
+  cppcoreguidelines-no-malloc,
+  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -misc-non-private-member-variables-in-classes,
+  -misc-include-cleaner,
+  -misc-use-anonymous-namespace,
+  -bugprone-reserved-identifier,
+  -cert-dcl37-c,
+  -cert-dcl51-cpp,
+  -performance-unnecessary-value-param,
+  -performance-enum-size
+WarningsAsErrors: "*"

@@ -39,6 +39,7 @@ make m3        # the same for M3
 make m4        # the same for M4; starts a test rsyslog and, with sudo, a test NTP server
 make test      # host-side unit tests with sanitisers
 make analyze   # Clang static analyser over own components
+make tidy      # clang-tidy with the flags of the real build
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 

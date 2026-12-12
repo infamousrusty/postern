@@ -47,6 +47,10 @@ fetch "$gh/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GIT
 	"$GITLEAKS_SHA256" "$dest/dl/gitleaks.tar.gz"
 tar -xzf "$dest/dl/gitleaks.tar.gz" -C "$bin" gitleaks
 
+fetch "$gh/anchore/grype/releases/download/v$GRYPE_VERSION/grype_${GRYPE_VERSION}_linux_amd64.tar.gz" \
+	"$GRYPE_SHA256" "$dest/dl/grype.tar.gz"
+tar -xzf "$dest/dl/grype.tar.gz" -C "$bin" grype
+
 python3 -m venv "$dest/venv"
 "$dest/venv/bin/pip" install --quiet --disable-pip-version-check \
 	--require-hashes --only-binary :all: -r "$root/tool/ci/requirements.txt"
