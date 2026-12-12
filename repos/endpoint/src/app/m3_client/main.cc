@@ -272,5 +272,6 @@ struct M3_client::Main
 
 void Libc::Component::construct(Libc::Env &env)
 {
-	static M3_client::Main const main(env);
+	/* not const: handlers registered by the constructor modify the object later */
+	static M3_client::Main main(env); // NOLINT(misc-const-correctness)
 }
