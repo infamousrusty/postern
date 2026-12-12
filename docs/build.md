@@ -30,6 +30,8 @@ software emulation.
 | `make setup` | Fetches and verifies the pinned inputs and creates the build directory. Run implicitly by the targets below |
 | `make m1` | Builds and runs the isolation scenario in QEMU |
 | `make m3` | Builds and runs the network scenario in QEMU |
+| `make m4` | Builds and runs the time and logs scenario in QEMU. Starts a test rsyslog and, through `sudo`, a test chrony on the build host |
+| `make test` | Builds and runs the host-side unit tests |
 | `make analyze` | Runs the Clang static analyser over own components |
 | `make tidy` | Runs clang-tidy over own components with the flags of the real build |
 | `make lint` | Runs every formatting, lint, workflow and secret check that CI runs |

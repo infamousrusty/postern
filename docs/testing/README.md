@@ -13,11 +13,11 @@ tests themselves.
 
 | Level | What it checks | Command | State |
 | --- | --- | --- | --- |
-| Scenario (integration) | Security properties of a composed system, observed in QEMU | `make m1`, `make m3` | Built |
+| Scenario (integration) | Security properties of a composed system, observed in QEMU | `make m1`, `make m3`, `make m4` | Built |
 | Static analysis | Defects in own C++ code | `make analyze`, `make tidy` | Built |
 | Source checks | Formatting, lint, complexity limits, coding-rule checks, workflow audit, secrets | `make lint` | Built |
 | Documentation checks | Indexes, decision records, links | `make docs-check` | Built |
-| Unit tests on the host | Logic that does not depend on Genode | | Planned |
+| Unit tests on the host | Logic that does not depend on Genode: syslog formatting, line sanitising, ring buffer, calendar arithmetic. Built with the address and undefined-behaviour sanitisers | `make test` | Built for the log forwarder |
 | Fuzzing | Parsers and session interfaces | | Planned |
 | Hardware | The same scenarios on the M920q | | Planned (milestone M2) |
 
@@ -84,6 +84,43 @@ destination, including the forbidden ones.
 | The router enforced it | The router logs a dropped packet in the client's domain |
 | Nothing failed | No line containing `FAILED` |
 
+## Scenario M4: time and logs
+
+The log forwarder, the SNTP client and the network policy for both. The
+script is [`repos/endpoint/run/m4.run`](../../repos/endpoint/run/m4.run).
+Unlike M1 and M3 it needs services on the build host, which
+`tool/m4-services.sh` starts and stops: an rsyslog with a TLS listener, a
+chrony time server (through `sudo`, for UDP port 123) and a throwaway CA
+with server, client and impostor certificates generated for each run.
+
+- `log_forwarder`, an own component, takes the LOG sessions of the
+  drivers, the SNTP client and the test components and sends each line as
+  RFC 5424 syslog over TLS 1.3. Its design is in the
+  [log forwarder document](../log-forwarder.md).
+- `sntp_client`, from Genode, asks the time server and reports the time.
+- `nic_router` has one domain per network user: the forwarder may reach
+  TCP 6514 on the receiver, the SNTP client UDP 123 on the time server.
+- `m4_chatter`, an own test component, logs a numbered line every 100 ms,
+  with warnings, errors and one attempt to inject a forged syslog line.
+- `m4_probe`, the M3 client under another name, sits in the forwarder's
+  domain and probes the permitted flow and three forbidden ones.
+
+The run has four phases: receiver up, receiver stopped, two impostors in
+its place (one with a certificate from another CA, one with a certificate
+from the right CA for another name), receiver back. The verdict comes from
+the serial log and from the file the receiver wrote.
+
+| Property | Evidence required |
+| --- | --- |
+| Lines arrive in the agreed format | Every line in the receiver's file matches the RFC 5424 header pattern, and lines from each expected component are present |
+| Time is set from the network | Lines before synchronisation carry no timestamp and are marked unsynchronised; lines after it are marked synchronised and carry a time within 30 s of the host's |
+| Severity is carried | Warnings and errors of the test component arrive with the matching severity |
+| A component cannot forge a line | A message with terminal escape codes and an embedded forged syslog line arrives with the escapes removed and the forgery as the text of an ordinary line under the sender's own name and severity |
+| An impostor is refused and learns nothing | The forwarder reports a rejected server certificate for each impostor, by CA for the first and by name for the second, and neither receives any application data |
+| Loss of the receiver is contained | The test component keeps logging throughout; after reconnection the forwarder reports how many lines were dropped, and the receiver's file has a matching gap |
+| Only the two flows leave | The probe reaches the receiver's port; another port, another address and the time server's port from the forwarder's domain get no reply, and the router logs a drop in that domain |
+| Nothing failed | No line containing `FAILED` |
+
 ## What these tests do not show
 
 Each gap has an entry in the [limitations register](../limitations.md).
@@ -97,8 +134,16 @@ Each gap has an entry in the [limitations register](../limitations.md).
   alone. ICMP, IPv6 and non-IP frames are not probed (entry 12).
 - The memory-exhaustion case ends with the rogue blocked. Nothing reports
   or restarts it (entry 10).
-- There are no unit tests, no fuzzing and no coverage measurement yet
-  ([CI controls](../ci.md), pipeline stages 08 and 12).
+- M4 runs against test servers on the build host with certificates made
+  for the run. Nothing is known yet about the operator's rsyslog and time
+  server (entry 25). The time source is unauthenticated (entry 18) and
+  certificate validity periods are not checked (entry 16).
+- The TLS library in M4 is OpenSSL 1.1.1w with known vulnerabilities that
+  the tests do not probe (entry 15,
+  [ADR-0016](../adr/0016-openssl-1-1-1w-for-lab-use-only.md)).
+- Unit tests cover the log forwarder's pure logic only. There is no
+  fuzzing and no coverage measurement yet ([CI controls](../ci.md),
+  pipeline stages 08 and 12).
 
 ## Planned scenarios
 
@@ -106,7 +151,7 @@ Each gap has an entry in the [limitations register](../limitations.md).
 | --- | --- |
 | M2: hardware | The M1 image boots from USB under UEFI with VT-d on, and the serial log shows the same pass result |
 | M3 on hardware | The M3 result on the M920q, with the network driver's DMA confined by the IOMMU |
-| M4: time and logs | A test rsyslog instance receives timestamped lines from every component over TLS; a connection to a receiver with the wrong certificate is refused; with the receiver down the system keeps running and reports the number of dropped lines on reconnect; traffic to any other address or port is dropped |
+| M4 against the operator's servers | The M4 result with the operator's rsyslog, CA and time server in place of the test services |
 | M5: console bridge | An operator connects over an authenticated, encrypted channel and gets a two-way session with one attached serial device; the router admits that one inbound port and nothing else |
 
 ## Writing a scenario

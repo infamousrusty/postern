@@ -60,7 +60,7 @@ Appendix E. Each maps onto a Genode mechanism.
 | Least sharing (E.17) | No shared IP stack: each network user links its own. Logs flow one way to one collector |
 | Minimal trusted elements (E.20) | Drivers and protocol stacks are outside the trusted computing base, confined by routing, quotas and (on hardware) the IOMMU |
 | Reduced complexity (E.25) | Own components are small and follow the [coding rules](../coding-rules.md) |
-| Protective failure (E.23) | A component that exhausts its quota blocks inside its own budget. Logging failure must not stop the system (requirement for M4) |
+| Protective failure (E.23) | A component that exhausts its quota blocks inside its own budget. When the log receiver is away the forwarder drops the oldest lines and counts them; no component blocks (M4) |
 
 ## Platform stack
 
@@ -116,12 +116,31 @@ component cannot pose as another.
 | `nic_router` | Genode | Holds the network policy. One domain per network user, default deny | `Timer` |
 | `m3_client` | Own, with lwIP and the C library | Probes one permitted and three forbidden destinations | `Nic` at `nic_router`, `Timer` |
 
-### Planned: console server (M4, M5)
+### Built: time and logs scenario (M4)
+
+The driver chain is the same as in M3. Added or changed:
+
+| Component | Origin | Role | Routed to |
+| --- | --- | --- | --- |
+| `log_forwarder` | Own, with lwIP, the C library and OpenSSL 1.1.1w | Receives the LOG sessions of the components listed below it, sends RFC 5424 lines over TLS 1.3 to one receiver, buffers a bounded number of lines when the receiver is away. Holds the pinned CA, the client certificate and its key | `Nic` at `nic_router` (domain `logs`), `Timer`, ROM `set_rtc` at `time_reports` |
+| `sntp_client` | Genode | Asks the time server and reports the time | `Nic` at `nic_router` (domain `time`), `Timer`, `Report` at `time_reports`, LOG at `log_forwarder` |
+| `time_reports` (`report_rom`) | Genode | Hands the SNTP client's time report to the forwarder | LOG at the parent |
+| `nic_router` | Genode | Two user domains, one permitted flow each | `Timer`, LOG at the parent |
+| `acpi`, `pci_decode`, `platform`, `pc_nic` | Genode | As in M3 | As in M3, LOG at `log_forwarder` |
+| `m4_chatter` | Own | Test load: numbered lines, warnings, errors, one injection attempt | `Timer`, LOG at `log_forwarder` |
+| `m4_probe` (`m3_client` binary) | Own | Probes one permitted and three forbidden destinations from the forwarder's domain | `Nic` at `nic_router` (domain `logs`), `Timer`, LOG at `log_forwarder` |
+
+The timer, the report store and the router log to the kernel's serial
+output, not to the forwarder: the forwarder needs all three to start, and
+a component that logs to it before it runs would block
+([limitations](../limitations.md), entry 20). The TLS library is accepted
+for lab networks only
+([ADR-0016](../adr/0016-openssl-1-1-1w-for-lab-use-only.md)).
+
+### Planned: console server (M5)
 
 | Component | Origin | Role | Milestone |
 | --- | --- | --- | --- |
-| Log forwarder | Own | Receives every component's LOG session, sends RFC 5424 lines over TLS to rsyslog, buffers a bounded amount when the receiver is away | M4 |
-| `sntp_client` | Genode | Asks the internal NTP server for the time | M4 |
 | `usb_host`, `usb_serial` | Genode, Linux driver code | USB host controller and USB-serial adapters (FTDI, PL2303, CH341, CP210x) | M5 |
 | `uart` | Genode | PC serial ports other than the kernel's | M5 |
 | Console bridge | Own | Accepts the operator's authenticated connection and attaches it to one device's terminal session | M5 |
@@ -149,23 +168,23 @@ flowchart LR
   and port. The uplink domain forwards nothing inward.
 - Addresses are static and part of the image. There is no DHCP and no DNS.
 
-Planned flows for the console server:
+Flows of the console server:
 
-| Direction | Flow | Component | Milestone |
+| Direction | Flow | Component | State |
 | --- | --- | --- | --- |
-| Outbound | UDP 123 to the internal NTP server | `sntp_client` | M4 |
-| Outbound | TCP 6514 (syslog over TLS) to the rsyslog receiver | Log forwarder | M4 |
-| Inbound | One TCP port for the operator's console session | Console bridge | M5 |
+| Outbound | UDP 123 to the time server | `sntp_client`, router domain `time` | Built in QEMU (M4) |
+| Outbound | TCP 6514 (syslog over TLS) to the log receiver | `log_forwarder`, router domain `logs` | Built in QEMU (M4) |
+| Inbound | One TCP port for the operator's console session | Console bridge | Planned (M5) |
 
 ## Data flows
 
 | Data | Path | State |
 | --- | --- | --- |
 | Component logs | Component → LOG session → kernel serial output | Built (development only) |
-| Component logs | Component → LOG session → log forwarder → TLS → rsyslog | Planned (M4) |
-| Time | NTP server → `sntp_client` → real-time clock interface → log timestamps | Planned (M4) |
+| Component logs | Component → LOG session → log forwarder → TLS → rsyslog | Built in QEMU (M4) |
+| Time | Time server → `sntp_client` → report → log forwarder → log timestamps | Built in QEMU (M4). Unauthenticated SNTP |
 | Console session | Operator → NIC → router → console bridge → terminal session → serial or USB-serial driver → device, and back | Planned (M5) |
-| Keys and certificates | Built into the image at build time; never written at run time | Planned (M4) |
+| Keys and certificates | Built into the image at build time; never written at run time | Built in QEMU (M4) with test certificates |
 
 ## Build and supply chain
 
@@ -183,7 +202,7 @@ The [build guide](../build.md) explains the mechanics and the
 | M1 | Isolation between own components, in QEMU | Built |
 | M2 | The same image on the M920q | Planned, hardware not yet bought |
 | M3 | Network driver, default-deny routing, one lwIP client | Built in QEMU; not yet on hardware |
-| M4 | Time and logs | Planned |
+| M4 | Time and logs | Built in QEMU against test servers; lab networks only until the TLS library is replaced |
 | M5 | Console bridge | Planned |
 | Later | Signed whole-image updates with rollback protection, own Secure Boot keys, TPM assessment; then fuzzing, fault injection, restart policy and a release build without debug output; then a second product from the same components | Planned |
 
