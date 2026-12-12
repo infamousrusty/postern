@@ -30,5 +30,6 @@ below. The table is generated; do not edit it by hand.
 | [0014](0014-ci-tools-by-checksum-github-actions-only.md) | Run CI with GitHub-authored actions only and tools verified by checksum | Accepted | 2026-12-12 |
 | [0015](0015-documentation-kept-current-by-deterministic-checks.md) | Keep documentation current with deterministic checks, not automated writes | Accepted | 2026-12-12 |
 | [0016](0016-openssl-1-1-1w-for-lab-use-only.md) | OpenSSL 1.1.1w for lab use only | Accepted | 2026-12-12 |
+| [0017](0017-mutual-tls-for-the-console-connection.md) | Secure the console connection with mutual TLS behind a replaceable transport | Proposed | 2026-12-12 |
 
 <!-- END GENERATED: decisions -->
