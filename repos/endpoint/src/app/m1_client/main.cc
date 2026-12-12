@@ -76,5 +76,5 @@ struct M1_client::Main
 
 void Component::construct(Genode::Env &env)
 {
-	static M1_client::Main main(env);
+	static M1_client::Main const main(env);
 }

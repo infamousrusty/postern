@@ -60,7 +60,7 @@ empty (administrators included).
 | Require review from Code Owners | Off until a second maintainer exists, for the same reason |
 | Require conversation resolution | On |
 | Allowed merge methods | Merge, squash |
-| Require status checks to pass | On: `build-and-test`, `lint`, `secrets` |
+| Require status checks to pass | On: `build-and-test`, `lint`, `secrets`, `sbom-audit`, `pins`. Add `codeql` once it has passed for the first time |
 | Require branches to be up to date | On |
 | Require signed commits | Recommended. Turn on once every contributor and automation signs commits; unsigned commits in a pull request would otherwise block a merge commit |
 
@@ -78,7 +78,7 @@ force pushes, restrict updates. A release tag is created once and never moved.
 | Actions permissions | Allow *owner*, and select non-*owner*, actions and reusable workflows |
 | Allow actions created by GitHub | On |
 | Allow Marketplace actions by verified creators | Off |
-| Allow specified actions | `ossf/scorecard-action@*` once the Scorecard workflow lands. Nothing else |
+| Allow specified actions | `ossf/scorecard-action@*`. Nothing else |
 | Require actions to be pinned to a full-length commit SHA | On |
 | Artifact and log retention | 90 days |
 | Fork pull request workflows from outside collaborators | Require approval for all external contributors |

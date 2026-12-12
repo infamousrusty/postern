@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Dependency auditing for inputs that Dependabot cannot see: the Genode pin
+# and the third-party ports. Runs weekly so that newly disclosed
+# vulnerabilities surface without a code change, and on changes to the pins.
+name: Dependency audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "43 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sbom-audit:
+    name: sbom-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned Genode source
+        run: |
+          # shellcheck source=pins.env
+          . ./pins.env
+          git clone --quiet --depth 1 --branch "$GENODE_TAG" "$GENODE_URL" work/genode
+          test "$(git -C work/genode rev-parse HEAD)" = "$GENODE_COMMIT"
+      - name: SBOM and vulnerability match
+        run: tool/audit.sh
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f work/audit/summary.md ]; then
+            cat work/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep SBOM and scan result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-audit
+          path: |
+            work/audit/sbom.cdx.json
+            work/audit/grype.json
+            work/audit/findings.json
+            work/audit/summary.md
+          if-no-files-found: warn
+          retention-days: 90
+
+  pins:
+    name: pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # opens one issue when a newer Genode release exists
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Genode pin against upstream
+        id: pins
+        run: tool/pins-check.sh | tee -a "$GITHUB_OUTPUT"
+      - name: Open an issue for a newer Genode release
+        if: steps.pins.outputs.newer != '' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.pins.outputs.newer }}
+        run: |
+          title="Genode release $NEWER is available"
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all \
+            --search "\"$title\" in:title" --json number --jq 'length')"
+          if [ "$existing" = 0 ]; then
+            {
+              echo "pins.env pins an older Genode release."
+              echo "Review the release notes, move the pin in a pull request"
+              echo "and re-run the dependency audit."
+              echo
+              echo "Opened by the Dependency audit workflow."
+            } > "$RUNNER_TEMP/issue.md"
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+              --body-file "$RUNNER_TEMP/issue.md"
+          fi

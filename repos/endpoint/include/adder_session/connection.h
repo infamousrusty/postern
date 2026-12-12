@@ -29,7 +29,7 @@ struct Adder::Session_client : Genode::Rpc_client<Session>
 struct Adder::Connection : Genode::Connection<Session>, Session_client
 {
 	Connection(Genode::Env &env)
-	: Genode::Connection<Session>(env, Label(), Ram_quota { 8 * 1024 }, Args()),
+	: Genode::Connection<Session>(env, Label(), Ram_quota { 8UL * 1024UL }, Args()),
 	  Session_client(cap())
 	{}
 };

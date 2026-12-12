@@ -33,26 +33,38 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 02 | Workflow validation | actionlint, zizmor (pedantic persona, offline) | `quality.yml` / `lint` | Implemented |
 | 03 | Formatting | clang-format, shfmt | `quality.yml` / `lint` | Implemented |
 | 04 | Linting | ShellCheck, yamllint, markdownlint-cli2 | `quality.yml` / `lint` | Implemented |
-| 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE`; Lizard for complexity and function length | `ci.yml` / `build-and-test`; `quality.yml` / `lint` | Implemented |
-| 05 | Static analysis | clang-tidy, cppcheck | | Planned (priority 2) |
+| 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE` and clang-tidy, both with the compiler flags of the real build | `ci.yml` / `build-and-test` | Implemented |
+| 05 | Static analysis | cppcheck; Lizard for complexity and function length; Semgrep and a preprocessor check for coding rules 3, 5, 8 and 9 | `quality.yml` / `lint` | Implemented |
 | 06 | Security analysis | Gitleaks over the full history | `security.yml` / `secrets` | Implemented |
-| 06 | Security analysis | CodeQL, Semgrep | | Planned (priority 2). CodeQL needs a public repository or GitHub Code Security |
+| 06 | Security analysis | CodeQL (`security-extended`) over own components | `codeql.yml` / `codeql` | Written, skipped while the repository is private, not yet exercised |
 | 07 | Dependency auditing | Dependabot for actions and lint-tool lock files; inputs pinned by commit and checksum | `dependabot.yml`, `pins.env` | Implemented |
-| 07 | Dependency auditing | Upstream release watch for the Genode pin; dependency review; OpenSSF Scorecard | | Planned (priority 2) |
+| 07 | Dependency auditing | CycloneDX SBOM of the pinned inputs matched against the Grype vulnerability database, with expiring exceptions | `dependency-audit.yml` / `sbom-audit` | Implemented |
+| 07 | Dependency auditing | Genode pin integrity (tag still at the pinned commit) and an issue when a newer release exists | `dependency-audit.yml` / `pins` | Implemented |
+| 07 | Dependency auditing | Dependency review of pull requests; OpenSSF Scorecard | `security.yml` / `dependency-review`; `scorecard.yml` | Written, skipped while the repository is private, not yet exercised |
 | 08 | Unit testing | Host-side tests of hardware-independent logic | | Planned (priority 3). M1 has no such logic to test yet |
 | 09 | Integration testing | M1 and M3 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing | `ci.yml` / `build-and-test` | Implemented |
 | 10 | Compatibility testing | One supported target today, so no matrix | | Applies from M2 |
-| 11 | Build validation | Full boot image build with `-Werror` | `ci.yml` / `build-and-test` | Implemented |
+| 11 | Build validation | Full boot image build with `-Werror`; size report of own components and boot images in the run summary | `ci.yml` / `build-and-test` | Implemented |
 | 12 | Coverage analysis | gcov over host-side tests | | Planned with stage 08 |
 | 13 | Performance testing | None | | Not applicable yet: no performance requirement is defined |
-| 14 | Release validation | Checksums, SBOM, provenance | | Planned (priority 4) |
+| 14 | Release validation | Checksums, provenance, SBOM attached to a release | | Planned (priority 4). The SBOM generator exists (`tool/sbom.sh`) |
 
-Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`.
+Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`,
+`make tidy`, `tool/audit.sh`, `tool/sbom.sh`.
+
+Semgrep runs with the rules in `tool/ci/semgrep/` only. Rule packs from the
+Semgrep registry are not used: they change without review and their C++
+coverage in the community edition is thin, so they would add an unpinned
+input for little gain.
 
 ## Workflow hardening
 
-- Workflow-level `permissions: contents: read`; no job holds a write token.
-- Actions pinned to full commit SHAs. Only GitHub-authored actions are used.
+- Workflow-level `permissions: contents: read`. Write scopes are granted per
+  job and only where needed: `issues: write` for the release watch,
+  `security-events: write` for CodeQL and Scorecard uploads, `id-token:
+  write` for Scorecard's signed result.
+- Actions pinned to full commit SHAs. All are GitHub-authored except
+  `ossf/scorecard-action`.
 - Lint and scan tools are not consumed as third-party actions. They are
   fetched as release binaries verified by SHA-256 (`tool/ci/tools.env`) or
   installed from hash-locked files (`tool/ci/requirements.txt`,
@@ -73,7 +85,7 @@ Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`.
 | Formatting, lint, workflow audit or complexity failure | Blocks merge |
 | Build failure, compiler warning, failed QEMU scenario | Blocks merge |
 | Any static analyser finding | Blocks merge (coding rule 10: zero findings) |
-| Critical or high vulnerability in a pinned input | Blocks release. Move the pin or record an exception |
+| Critical or high vulnerability in a pinned input | Fails `sbom-audit`. Move the pin or record an exception |
 | Medium vulnerability | Fix or record an exception |
 | Low vulnerability | Track in an issue |
 
@@ -87,22 +99,38 @@ removed or renewed in a pull request, never left in place.
 
 | ID | Finding | Component | Risk assessment | Justification | Compensating controls | Owner | Expires | Remediation plan |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | None | | | | | | | |
+| EX-1 | CVE-2020-22283: out-of-bounds read in lwIP's ICMPv6 error path, fixed in lwIP 2.1.3 | lwIP 2.1.2 as pinned by Genode 26.11, built with `LWIP_IPV6=1` | Vulnerable code is in the image. Reaching it needs an IPv6 packet delivered to the lwIP instance. Impact is disclosure of memory of the one component that links lwIP | Fix requires a newer lwIP in Genode or a local patch to a pinned port | The NIC router forwards ARP and IPv4 only and drops every other frame type (`repos/os/src/server/nic_router/interface.cc`), and it is the only path to the component | RUSTY | 2027-03-31 | Raise with Genode upstream; re-check at Genode 27.02; otherwise carry a patch or build lwIP with IPv6 off |
+| EX-2 | CVE-2020-22284: overflow in lwIP's `zepif_linkoutput`, fixed in lwIP 2.1.3 | lwIP 2.1.2 as pinned by Genode 26.11 | Not affected: `zepif.c` belongs to lwIP's 6LoWPAN file list, which Genode's `lwip.mk` does not compile | Scanner matches by version, not by compiled files | None needed | RUSTY | 2027-03-31 | Lapses when the pin moves to an lwIP of 2.1.3 or later |
+
+## cppcheck suppressions
+
+cppcheck runs without the Genode headers, so these checks are switched off
+in `tool/ci/cppcheck-suppressions.txt`:
+
+| Check | Reason |
+| --- | --- |
+| `noExplicitConstructor` | Genode convention: single-argument constructors of components and sessions are not marked `explicit` |
+| `unusedStructMember` | False positive: members are used through Genode's RPC marshalling, which cppcheck cannot see |
+| `ignoredReturnValue` | False positive: `Genode::log()` is taken for the C library's `log()`. Unchecked results are caught by `-Werror` with `[[nodiscard]]` instead |
+| `missingInclude`, `missingIncludeSystem` | Expected, the headers are deliberately not provided |
 
 ## Residual risks
 
 | # | Risk | Mitigation in place | Revisit when |
 | --- | --- | --- | --- |
 | R1 | Single maintainer: no independent human review. A mistake or a compromised maintainer account can merge any change that passes the automated checks | Pull requests mandatory, required checks, no bypass for administrators, CODEOWNERS ready for a second reviewer, two-factor authentication on the account | A second maintainer joins |
-| R2 | The Genode commit, toolchain, ports and the tool binaries in `tool/ci/tools.env` are outside Dependabot's reach | Pinned by commit or SHA-256, changed only by pull request | Upstream release watch lands (priority 2) |
-| R3 | No CVE feed covers Genode components as a package ecosystem, so scanners such as OSV-Scanner have nothing to match | Quarterly review at each Genode release (limitation 8) | Third-party ports with CPE identifiers (lwIP at M3) enter the build |
+| R2 | The Genode commit, toolchain, ports and the tool binaries in `tool/ci/tools.env` are outside Dependabot's reach | Pinned by commit or SHA-256, changed only by pull request. A weekly job checks the Genode tag and opens an issue for a newer release. Tool binaries are updated by hand | A tool binary falls a major version behind |
+| R3 | Vulnerability matching covers only ports with a CPE in `tool/ci/cpe.map` (lwIP, Linux, FreeBSD libc). Genode itself, NOVA, the GRUB fork and jitterentropy have no usable identifier and are not matched | Quarterly review at each Genode release (limitation 8) | Each Genode release |
 | R4 | clang-format cannot express the Genode coding style exactly. Own code uses a clang-format style that keeps tabs and brace placement but differs from upstream Genode in detail | Style is enforced mechanically and applies to own code only | Never, unless code is contributed upstream |
 | R5 | Tcl run scripts and HID configuration have no static check | Executed in QEMU on every change | A linter becomes available |
+| R7 | Linux and FreeBSD libc findings are report-only. Their CPEs cover a whole operating system of which the image holds one driver and a C library, so most matches concern absent code and gating on them would keep the audit permanently red | Findings are kept as an artefact of every run. The Linux driver runs isolated in its own component (limitation 4) | A driver or libc finding is confirmed to apply |
+| R8 | CodeQL, Scorecard and dependency review are written but have never run, because GitHub offers them to public repositories only on this plan | They are not listed as required checks | First run after the repository becomes public |
 | R6 | GitHub-hosted runner images change weekly; `apt` packages on them are not pinned | Genode toolchain is pinned by checksum; lint tools are pinned | Release builds move to a pinned container (priority 4) |
 
 ## Evidence and retention
 
-Workflow logs and results are kept by GitHub for the repository's retention
+The SBOM, the full scan result and the audit summary are uploaded as an
+artefact of every `sbom-audit` run and kept for 90 days. Workflow logs and results are kept by GitHub for the repository's retention
 period (90 days by default). Evidence that must outlive that period, such as
 release checksums, SBOMs and attestations, is attached to releases.
 

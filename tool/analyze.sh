@@ -9,7 +9,11 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 . "$root/pins.env"
 work="${WORK_DIR:-$root/work}"
-targets=(app/m1_server app/m1_client app/m1_rogue app/m3_client)
+
+# every own target, found by its target.mk, so that a new component cannot
+# be left out of the analysis by oversight
+targets_list="$("$root/tool/own-targets.sh")"
+mapfile -t targets <<<"$targets_list"
 
 # force recompilation so that every own source file is analysed
 for target in "${targets[@]}"; do rm -rf "$work/build/$target"; done

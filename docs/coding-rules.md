@@ -7,16 +7,16 @@ ported drivers or lwIP, which is contained by isolation instead.
 
 | Rule | Requirement | Enforcement |
 | --- | --- | --- |
-| 1 | Simple control flow. No `goto`, no `setjmp`/`longjmp`, no recursion | Review |
+| 1 | Simple control flow. No `goto`, no `setjmp`/`longjmp`, no recursion | clang-tidy (`cppcoreguidelines-avoid-goto`, `cert-err52-cpp`, `misc-no-recursion`) |
 | 2 | Every loop has a fixed upper bound that is visible in the code. The framework's entrypoint event loop is the one exception | Review |
-| 3 | No dynamic memory allocation after a component's construction. Accepted deviation: a server allocates session objects from quota donated by the client that opens the session | Review |
+| 3 | No dynamic memory allocation after a component's construction. Accepted deviation: a server allocates session objects from quota donated by the client that opens the session | Semgrep rule `rule3-no-heap-allocation`, clang-tidy `cppcoreguidelines-no-malloc`, review |
 | 4 | No function longer than 60 lines. Cyclomatic complexity at most 10 | Lizard in `make lint`, CI |
-| 5 | Checks are side-effect free and return an error value on failure. A component never aborts silently | Review |
+| 5 | Checks are side-effect free and return an error value on failure. A component never aborts silently | Semgrep rule `rule5-no-silent-abort`, review |
 | 6 | Declare data at the smallest possible scope | Compiler warnings, review |
 | 7 | Check every return value. Validate every value that arrives over a session interface before using it | `-Werror`, review |
-| 8 | Preprocessor limited to include guards and includes. No conditional compilation in own code | Review |
-| 9 | References over raw pointers. No pointer arithmetic, no function pointers. Virtual functions only where a Genode interface requires them | Review |
-| 10 | Compile with all warnings as errors. Run the static analyser on every change and keep it at zero findings | Build, `make analyze`, CI |
+| 8 | Preprocessor limited to include guards and includes. No conditional compilation in own code | Preprocessor check in `make lint` |
+| 9 | References over raw pointers. No pointer arithmetic, no function pointers. Virtual functions only where a Genode interface requires them | clang-tidy `cppcoreguidelines-pro-bounds-pointer-arithmetic`, Semgrep rule `rule9-no-function-pointers`, review |
+| 10 | Compile with all warnings as errors. Run the static analyser on every change and keep it at zero findings | Build, `make analyze`, `make tidy`, CI |
 
 Error handling follows Genode's exception-free style (Genode Foundations
 26.05, section 7.2): fallible operations return a value that the caller must

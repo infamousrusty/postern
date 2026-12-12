@@ -14,14 +14,15 @@
 
 ## Before opening a pull request
 
-On Ubuntu 24.04 with the packages listed in the README plus `clang-format`,
-`python3-venv` and `npm`:
+On Ubuntu 24.04 with the packages listed in the README plus `clang-format`, `clang-tidy`, `cppcheck`, `jq`,
+`clang-tidy`, `cppcheck`, `jq`, `python3-venv` and `npm`:
 
 ```sh
 make format    # apply clang-format and shfmt
 make lint      # every formatting, lint, workflow and secret check that CI runs
 make m1 m3     # build and run the M1 and M3 scenarios in QEMU
 make analyze   # Clang static analyser, must report no bugs
+make tidy      # clang-tidy with the flags of the real build
 ```
 
 `make lint` downloads pinned, checksum-verified tools into `work/ci-tools` on

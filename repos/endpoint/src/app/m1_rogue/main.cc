@@ -25,7 +25,7 @@ namespace M1_rogue {
 
 	using namespace Genode;
 
-	static constexpr size_t CHUNK_BYTES = 256u * 1024u;
+	static constexpr size_t CHUNK_BYTES = 256UL * 1024UL;
 	static constexpr unsigned MAX_CHUNKS = 4096; /* 1 GiB upper bound */
 
 	static bool adder_session_denied(Env &);
