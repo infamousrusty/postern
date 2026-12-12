@@ -1,0 +1,9 @@
+{
+  "name": "endpoint-ci-tools",
+  "private": true,
+  "description": "Pinned Node tooling for CI lint checks. Not shipped.",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "markdownlint-cli2": "0.24.2"
+  }
+}

@@ -1,0 +1,19 @@
+# Review ownership. With one maintainer this cannot provide independent
+# review (see docs/ci.md, residual risks); it records which paths are
+# security-sensitive and takes effect as soon as a second reviewer exists.
+*                     @infamousrusty
+
+# CI and supply chain
+/.github/             @infamousrusty
+/tool/                @infamousrusty
+/pins.env             @infamousrusty
+/Makefile             @infamousrusty
+
+# Policy
+/SECURITY.md          @infamousrusty
+/docs/coding-rules.md @infamousrusty
+/docs/ci.md           @infamousrusty
+
+# System composition: init configuration and routing are the access-control
+# policy of the endpoint.
+/repos/endpoint/run/  @infamousrusty

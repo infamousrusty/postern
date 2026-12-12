@@ -29,6 +29,7 @@ sudo apt-get install git curl make expect xorriso qemu-system-x86 \
 ```sh
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make analyze   # Clang static analyser over own components
+make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 
 `make m1` exits 0 and prints `M1 passed` when the test succeeds.
@@ -56,7 +57,8 @@ listed explicitly.
 | `pins.env` | Pinned Genode commit, toolchain checksum, port hashes |
 | `repos/endpoint/` | Genode source repository with this project's components and run scripts |
 | `tool/` | Setup, test and analysis scripts |
-| `docs/` | Platform record, coding rules, known limitations |
+| `tool/ci/` | Pinned, checksum-verified lint and scan tools |
+| `docs/` | Platform record, coding rules, known limitations, [CI controls](docs/ci.md), [repository settings](docs/repo-settings.md) |
 | `work/` | Created by `make setup`; upstream Genode checkout and build directory (not committed) |
 
 Upstream Genode is referenced by commit and never copied into this

@@ -17,5 +17,5 @@ work="${WORK_DIR:-$root/work}"
 
 make -C "$work/build" -j"$(nproc)" run/m1 KERNEL="$KERNEL" BOARD="$BOARD"
 payload="$(cd "$work/build/var/run/m1" && find . -type f | LC_ALL=C sort \
-           | xargs sha256sum | sha256sum | cut -d' ' -f1)"
+	| xargs sha256sum | sha256sum | cut -d' ' -f1)"
 echo "M1 payload hash: $payload"

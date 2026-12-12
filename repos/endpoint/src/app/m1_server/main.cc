@@ -17,7 +17,7 @@
 
 namespace Adder {
 	struct Session_component;
-	class  Root_component;
+	class Root_component;
 	struct Main;
 }
 
@@ -39,22 +39,21 @@ struct Adder::Session_component : Genode::Rpc_object<Session>
 
 class Adder::Root_component : public Genode::Root_component<Session_component>
 {
-	protected:
-
-		/*
+protected:
+	/*
 		 * Session objects are allocated from quota donated by the client
 		 * that opens the session, so a client can exhaust only its own
 		 * budget. This is the one accepted deviation from coding rule 3.
 		 */
-		Create_result _create_session(const char *) override
-		{
-			return *new (md_alloc()) Session_component();
-		}
+	Create_result _create_session(const char *) override
+	{
+		return *new (md_alloc()) Session_component();
+	}
 
-	public:
-
-		Root_component(Genode::Entrypoint &ep, Genode::Allocator &alloc)
-		: Genode::Root_component<Session_component>(ep, alloc) { }
+public:
+	Root_component(Genode::Entrypoint &ep, Genode::Allocator &alloc)
+	: Genode::Root_component<Session_component>(ep, alloc)
+	{}
 };
 
 
@@ -66,7 +65,8 @@ struct Adder::Main
 
 	Root_component _root { _env.ep(), _session_heap };
 
-	Main(Genode::Env &env) : _env(env)
+	Main(Genode::Env &env)
+	: _env(env)
 	{
 		_env.parent().announce(_env.ep().manage(_root));
 		Genode::log("server: Adder service announced");

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Genode style: tabs for indentation
+[*.{cc,h,mk,run,sh}]
+indent_style = tab
+
+[Makefile]
+indent_style = tab
+
+[*.sh]
+shell_variant = bash
+switch_case_indent = false
+binary_next_line = true
+
+[*.{yml,yaml,json,md}]
+indent_style = space
+indent_size = 2

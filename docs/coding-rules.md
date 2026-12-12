@@ -10,7 +10,7 @@ ported drivers or lwIP, which is contained by isolation instead.
 | 1 | Simple control flow. No `goto`, no `setjmp`/`longjmp`, no recursion | Review |
 | 2 | Every loop has a fixed upper bound that is visible in the code. The framework's entrypoint event loop is the one exception | Review |
 | 3 | No dynamic memory allocation after a component's construction. Accepted deviation: a server allocates session objects from quota donated by the client that opens the session | Review |
-| 4 | No function longer than 60 lines | Review |
+| 4 | No function longer than 60 lines. Cyclomatic complexity at most 10 | Lizard in `make lint`, CI |
 | 5 | Checks are side-effect free and return an error value on failure. A component never aborts silently | Review |
 | 6 | Declare data at the smallest possible scope | Compiler warnings, review |
 | 7 | Check every return value. Validate every value that arrives over a session interface before using it | `-Werror`, review |

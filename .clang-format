@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Approximates the Genode coding style (tabs, Linux-style braces for
+# functions and types, attached braces for control flow). clang-format 18.
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20
+UseTab: AlignWithSpaces
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 100
+AccessModifierOffset: -4
+IndentAccessModifiers: false
+NamespaceIndentation: All
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterEnum: false
+  AfterFunction: true
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortBlocksOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: Never
+ConstructorInitializerIndentWidth: 0
+PointerAlignment: Right
+ReferenceAlignment: Right
+SpaceAfterTemplateKeyword: false
+Cpp11BracedListStyle: false
+SpacesInLineCommentPrefix:
+  Minimum: 1
+MaxEmptyLinesToKeep: 2
+KeepEmptyLinesAtTheStartOfBlocks: true
+SortIncludes: Never
+AlignTrailingComments:
+  Kind: Never
+ReflowComments: false
+FixNamespaceComments: false
+SpaceBeforeCpp11BracedList: true
+InsertNewlineAtEOF: true

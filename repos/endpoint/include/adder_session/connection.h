@@ -19,22 +19,19 @@ namespace Adder {
 struct Adder::Session_client : Genode::Rpc_client<Session>
 {
 	Session_client(Genode::Capability<Session> cap)
-	: Genode::Rpc_client<Session>(cap) { }
+	: Genode::Rpc_client<Session>(cap)
+	{}
 
-	Reply checked_add(unsigned a, unsigned b) override
-	{
-		return call<Rpc_checked_add>(a, b);
-	}
+	Reply checked_add(unsigned a, unsigned b) override { return call<Rpc_checked_add>(a, b); }
 };
 
 
 struct Adder::Connection : Genode::Connection<Session>, Session_client
 {
 	Connection(Genode::Env &env)
-	:
-		Genode::Connection<Session>(env, Label(), Ram_quota { 8*1024 }, Args()),
-		Session_client(cap())
-	{ }
+	: Genode::Connection<Session>(env, Label(), Ram_quota { 8 * 1024 }, Args()),
+	  Session_client(cap())
+	{}
 };
 
 #endif /* _INCLUDE__ADDER_SESSION__CONNECTION_H_ */

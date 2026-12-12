@@ -43,7 +43,7 @@ if [ ! -f "$work/build/etc/build.conf" ]; then
 	"$work/genode/tool/create_builddir" x86_64 BUILD_DIR="$work/build"
 	sed -i 's/^QEMU_OPT += -display sdl/QEMU_OPT += -display none/' \
 		"$work/build/etc/build.conf"
-	echo "REPOSITORIES += $root/repos/endpoint" >> "$work/build/etc/build.conf"
+	echo "REPOSITORIES += $root/repos/endpoint" >>"$work/build/etc/build.conf"
 fi
 
 echo "Setup complete: $work/build"

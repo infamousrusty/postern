@@ -29,7 +29,7 @@ namespace Adder {
  */
 struct Adder::Reply
 {
-	bool     ok;
+	bool ok;
 	unsigned sum;
 };
 

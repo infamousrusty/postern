@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+extends: default
+
+ignore: |
+  work/
+  node_modules/
+
+rules:
+  line-length:
+    max: 120
+  # "on:" is a GitHub Actions key, not a boolean
+  truthy:
+    check-keys: false
+  comments:
+    min-spaces-from-content: 1
+  document-start: disable
