@@ -34,7 +34,9 @@
           { "context": "Analyze (c-cpp)" },
           { "context": "Analyze (actions)" },
           { "context": "docs" },
-          { "context": "docs-impact" }
+          { "context": "docs-impact" },
+          { "context": "coverage" },
+          { "context": "fuzz" }
         ]
       }
     }

@@ -30,6 +30,7 @@ check_source() {
 	while IFS= read -r file; do
 		case "$file" in
 		LICENSE | *.json | *.txt | *.md | .gitignore | .editorconfig | .github/CODEOWNERS) ;;
+		*/fuzz/corpus/*) continue ;; # fuzz inputs are arbitrary bytes
 		*)
 			if ! grep -q 'SPDX-License-Identifier: AGPL-3.0-only' < <(head -n 5 "$file"); then
 				echo "$file: missing SPDX-License-Identifier in first 5 lines" >&2
@@ -94,6 +95,7 @@ check_cppcheck() {
 
 # Coding rules that no compiler or analyser check expresses, matched
 # textually on code lines (comment lines are skipped) of own C++ sources.
+# Host-side test code is exempt: a test harness may abort and use the heap.
 # Rule numbers refer to docs/coding-rules.md.
 check_rules() {
 	local status=0 file hits rule
@@ -125,7 +127,7 @@ check_rules() {
 			echo "$hits" >&2
 			status=1
 		fi
-	done < <(cpp_files)
+	done < <(cpp_files | grep -v '^repos/endpoint/test/')
 	return "$status"
 }
 

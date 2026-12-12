@@ -32,6 +32,8 @@ software emulation.
 | `make m3` | Builds and runs the network scenario in QEMU |
 | `make m4` | Builds and runs the time and logs scenario in QEMU. Starts a test rsyslog and, through `sudo`, a test chrony on the build host |
 | `make test` | Builds and runs the host-side unit tests |
+| `make coverage` | Measures line and branch coverage of the host-testable logic and checks the floors |
+| `make fuzz` | Replays the fuzz corpus, then fuzzes for `FUZZ_SECONDS` (default 60) |
 | `make analyze` | Runs the Clang static analyser over own components |
 | `make tidy` | Runs clang-tidy over own components with the flags of the real build |
 | `make lint` | Runs every formatting, lint, workflow and secret check that CI runs |

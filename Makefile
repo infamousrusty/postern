@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-.PHONY: setup m1 m3 m4 test analyze tidy lint format clean
+.PHONY: setup m1 m3 m4 test coverage fuzz analyze tidy lint format clean
 
 setup:
 	tool/setup.sh
@@ -20,6 +20,14 @@ m4: setup
 # Host-side unit tests of the Genode-independent logic, with sanitisers
 test:
 	tool/host-test.sh
+
+# Coverage of the Genode-independent logic by the unit tests, with floors
+coverage:
+	tool/coverage.sh
+
+# Replay the fuzz corpus, then fuzz for FUZZ_SECONDS (default 60)
+fuzz:
+	tool/fuzz.sh $(or $(FUZZ_SECONDS),60)
 
 # Clang static analyser over own components (Genode Foundations, 5.6)
 analyze: setup

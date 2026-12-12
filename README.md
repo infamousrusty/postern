@@ -81,6 +81,8 @@ make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make m3        # the same for M3
 make m4        # the same for M4; starts a test rsyslog and, with sudo, a test NTP server
 make test      # host-side unit tests with sanitisers
+make coverage  # coverage of the host-testable logic, with floors
+make fuzz      # replay the fuzz corpus, then fuzz for 60 seconds
 make analyze   # Clang static analyser over own components
 make tidy      # clang-tidy with the flags of the real build
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
