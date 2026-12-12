@@ -36,6 +36,7 @@ spdx_licence() {
 	GPLv3) echo GPL-3.0-or-later ;;
 	BSD) echo BSD-3-Clause ;;
 	Apache-2.0) echo Apache-2.0 ;;
+	LGPL-2.1) echo LGPL-2.1-or-later ;;
 	*) echo "" ;;
 	esac
 }
@@ -60,16 +61,20 @@ while IFS='=' read -r _ pin; do
 	fi
 	version="$(port_field "$file" VERSION)"
 	rev="$(port_field "$file" REV)"
-	[ "$version" = git ] && version="$rev"
+	if [ "$version" = git ]; then
+		version="$rev"
+		rev=""
+	fi
 	cpe="$(awk -v port="$name" '$1 == port { print $2 }' "$root/tool/ci/cpe.map")"
 	components="$(jq --arg name "$name" --arg version "$version" \
 		--arg licence "$(spdx_licence "$(port_field "$file" LICENSE)")" \
 		--arg url "$(port_field "$file" URL)" \
 		--arg sha "$(port_field "$file" SHA)" \
-		--arg hash "$hash" --arg cpe "$cpe" '. + [{
+		--arg hash "$hash" --arg cpe "$cpe" --arg rev "$rev" '. + [{
 			type: "library", name: $name, version: $version,
 			"bom-ref": ($name + "@" + $version),
-			properties: [{name: "pin:genode-port-hash", value: $hash}]
+			properties: ([{name: "pin:genode-port-hash", value: $hash}]
+				+ (if $rev != "" then [{name: "pin:commit", value: $rev}] else [] end))
 		}
 		+ (if $licence != "" then {licenses: [{license: {id: $licence}}]} else {} end)
 		+ (if $url != "" then {externalReferences: [{type: "distribution", url: $url}]} else {} end)

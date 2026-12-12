@@ -31,5 +31,7 @@ below. The table is generated; do not edit it by hand.
 | [0015](0015-documentation-kept-current-by-deterministic-checks.md) | Keep documentation current with deterministic checks, not automated writes | Accepted | 2026-12-12 |
 | [0016](0016-openssl-1-1-1w-for-lab-use-only.md) | OpenSSL 1.1.1w for lab use only | Superseded by [ADR-0017](0017-own-port-of-openssl-3-5-for-tls.md) | 2026-12-12 |
 | [0017](0017-own-port-of-openssl-3-5-for-tls.md) | Own port of OpenSSL 3.5 for TLS | Accepted | 2026-12-12 |
+| [0018](0018-ssh-on-own-libssh-port-for-the-console.md) | Secure the console connection with SSH on an own port of libssh | Accepted | 2026-12-12 |
+| [0019](0019-libssh-port-without-finite-field-diffie-hellman-and-triple-des.md) | libssh port without finite-field Diffie-Hellman and Triple DES | Accepted | 2026-12-12 |
 
 <!-- END GENERATED: decisions -->

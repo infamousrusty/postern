@@ -8,3 +8,4 @@ lwip a:lwip_project:lwip
 linux o:linux:linux_kernel
 libc o:freebsd:freebsd
 openssl a:openssl:openssl
+libssh a:libssh:libssh

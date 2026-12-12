@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# libssh 0.12 for the console bridge's SSH transport (ADR-0018). Genode
+# 26.11 ships no SSH server library; its libssh 0.8.4 port was removed in
+# 2026 as unmaintained.
+#
+# The source is fetched from the libssh project's repository on GitLab at
+# the commit of the release tag, so the commit hash is the content pin.
+# Nothing is compiled here; the library is built by lib/mk/libssh.mk, which
+# also holds the build configuration that upstream derives with CMake.
+#
+# The patches under src/lib/libssh are part of the port hash. What each one
+# does and why is written in its header and in docs/libssh-port.md.
+LICENSE   := LGPL-2.1
+VERSION   := 0.12.2
+DOWNLOADS := libssh.git
+
+URL(libssh) := https://gitlab.com/libssh/libssh-mirror.git
+REV(libssh) := 07430deb9b97b751ec5ea5a7fc307f40bf042e0a
+DIR(libssh) := src/lib/libssh
+
+PATCHES   := $(sort $(wildcard $(REP_DIR)/src/lib/libssh/*.patch))
+PATCH_OPT := -p1 -d src/lib/libssh
+
+# the version header that upstream's CMake creates from a template
+LIBSSH_VERSION_H := src/lib/libssh/include/libssh/libssh_version.h
+
+default: $(LIBSSH_VERSION_H)
+
+$(LIBSSH_VERSION_H): $(DOWNLOADS) _patch
+	@$(MSG_GENERATE)$(notdir $@)
+	$(VERBOSE)sed \
+		-e 's/@libssh_VERSION_MAJOR@/$(word 1,$(subst ., ,$(VERSION)))/' \
+		-e 's/@libssh_VERSION_MINOR@/$(word 2,$(subst ., ,$(VERSION)))/' \
+		-e 's/@libssh_VERSION_PATCH@/$(word 3,$(subst ., ,$(VERSION)))/' \
+		$@.cmake >$@
+	$(VERBOSE)! grep -q '@' $@

@@ -36,4 +36,11 @@ Rule 10 has one accepted deviation: a component that includes libc headers
 is compiled without `-Wconversion`, because the FreeBSD headers do not pass
 it (limitations register, entry 13). Its `target.mk` states this.
 
-Every source file starts with an SPDX licence identifier.
+Rule 9 has one accepted deviation: a component that uses a C library with
+a callback interface fills that library's callback tables with its own
+static functions, which are function pointers. This is limited to the
+tables themselves; own interfaces stay free of function pointers. The SSH
+login test server does this for libssh ([libssh port](libssh-port.md)).
+
+Every source file starts with an SPDX licence identifier. A patch to a
+ported library carries that library's licence instead.

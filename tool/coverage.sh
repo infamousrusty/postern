@@ -17,15 +17,25 @@ mkdir -p "$out"
 # floors: "<line percent> <branch percent>" on the first non-comment line
 read -r line_floor branch_floor < <(grep -v '^#' "$root/tool/ci/coverage.floor")
 
-clang++ -std=c++20 -O0 -g -Wall -Wextra -Wconversion -Werror \
-	-fprofile-instr-generate -fcoverage-mapping \
-	-I"$headers" "$root/repos/endpoint/test/logfwd_test.cc" -o "$out/logfwd_test"
-LLVM_PROFILE_FILE="$out/test.profraw" "$out/logfwd_test" >/dev/null
-llvm-profdata merge -sparse "$out/test.profraw" -o "$out/test.profdata"
+# one instrumented program per test source; llvm-cov takes the first as its
+# positional argument and every further one with -object
+objects=()
+for source in "$root"/repos/endpoint/test/*_test.cc; do
+	name="$(basename "$source" .cc)"
+	clang++ -std=c++20 -O0 -g -Wall -Wextra -Wconversion -Werror \
+		-fprofile-instr-generate -fcoverage-mapping \
+		-I"$headers" "$source" -o "$out/$name"
+	LLVM_PROFILE_FILE="$out/$name.profraw" "$out/$name" >/dev/null
+	if [ "${#objects[@]}" -gt 0 ]; then
+		objects+=(-object)
+	fi
+	objects+=("$out/$name")
+done
+llvm-profdata merge -sparse "$out"/*.profraw -o "$out/test.profdata"
 
-llvm-cov export "$out/logfwd_test" -instr-profile="$out/test.profdata" \
+llvm-cov export "${objects[@]}" -instr-profile="$out/test.profdata" \
 	-summary-only "$headers" >"$out/summary.json"
-llvm-cov show "$out/logfwd_test" -instr-profile="$out/test.profdata" \
+llvm-cov show "${objects[@]}" -instr-profile="$out/test.profdata" \
 	-show-branches=count "$headers" >"$out/annotated.txt"
 
 echo "## Coverage of host-testable logic"

@@ -72,7 +72,8 @@ M4 and M5 are built, and each procedure will be replaced by a tested one.
 | --- | --- | --- |
 | Address of the internal NTP server | Time (M4) | To be supplied |
 | Address of the rsyslog receiver, with a TLS listener on TCP 6514 and a server certificate | Logs (M4) | To be set up |
-| A small certificate authority that issues the receiver's certificate and one client certificate per endpoint | Logs (M4), console bridge (M5) | To be set up |
+| A small certificate authority that issues the receiver's certificate and one client certificate per endpoint | Logs (M4) | To be set up |
+| One SSH public key per operator, preferably held on a FIDO2 security key (`sk-ssh-ed25519`), and the list of devices each may reach | Console server (M5) | To be supplied |
 | A static IP address, netmask and gateway for each endpoint | Network | To be supplied |
 | One supported USB-serial chipset to standardise on | Console server (M5) | To be chosen |
 

@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# SSH login against the project's libssh port, in QEMU
+#
+# Proves the port before the console bridge (milestone M5) is built on it
+# (ADR-0018): the test server (own component, src/app/ssh_login_test)
+# accepts SSH connections from the stock OpenSSH client on the host,
+# authenticates by public key only and carries data on one session
+# channel. No device is attached; a login is greeted and echoed.
+#
+# Network policy: the NIC router forwards TCP port 22 of the uplink to the
+# server's domain. The server's domain has no rule towards the uplink, so
+# the server cannot open a connection of its own.
+#
+# The host side (keys, a software stand-in for a FIDO2 security key, the
+# client's options) comes from tool/ssh_login-services.sh. QEMU forwards a
+# port on 127.0.0.1 to the endpoint. Checks:
+#
+#   A  login with an authorised Ed25519 key, with each of the two key
+#      exchange methods; the host key is the pinned one; data is echoed
+#   B  refused: an unknown key, an invalid user name, and with them every
+#      method but public key
+#   C  refused after login: exec, a subsystem, port forwarding
+#   D  not offered: finite-field Diffie-Hellman, Triple DES
+#   E  a login with a security key (sk-ssh-ed25519), held by a software
+#      stand-in for the token
+#   F  a client that connects and stays silent is dropped after the time
+#      bound and the next login works
+#
+
+set endpoint_dir [repository_contains run/ssh_login.run]
+set services     [file normalize [file join $endpoint_dir .. .. tool ssh_login-services.sh]]
+
+if {![info exists ::env(SVC_DIR)]} {
+	puts stderr "Error: SVC_DIR is not set; start this scenario with tool/run.sh ssh_login"
+	exit 1
+}
+set svc_dir $::env(SVC_DIR)
+
+proc fail { msg } {
+	puts stderr "Error: $msg"
+	exit 1
+}
+
+build {
+	core init timer lib/ld
+	server/report_rom driver/acpi app/pci_decode driver/platform/pc
+	driver/nic/pc server/nic_router
+	lib/libc lib/libm lib/vfs lib/vfs_lwip lib/vfs_jitterentropy
+	app/ssh_login_test
+}
+
+create_boot_directory
+
+install_config {
+config
++ parent-provides
+  + service ROM
+  + service IRQ
+  + service IO_MEM
+  + service IO_PORT
+  + service PD
+  + service RM
+  + service CPU
+  + service LOG
+
++ default | caps: 100 | ram: 1M
+
++ start timer
+  + provides | + service Timer
+  + route
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service LOG     | + parent
+    + service IRQ     | + parent
+    + service IO_PORT | + parent
+    + service IO_MEM  | + parent
+
++ start nic_router | caps: 200 | ram: 10M
+  + provides
+    + service Nic
+    + service Uplink
+  + config | verbose_domain_state: yes
+    + policy | label_prefix: pc_nic         | domain: uplink
+    + policy | label_prefix: ssh_login_test | domain: console
+    + domain uplink | interface: 10.0.2.55/24 | gateway: 10.0.2.2
+      + tcp-forward | port: 22 | domain: console | to: 10.0.3.2
+    + domain console | interface: 10.0.3.1/24 | verbose_packet_drop: yes
+  + route
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+
++ start drivers_reports
+  + binary report_rom
+  + provides
+    + service Report
+    + service ROM
+  + config | verbose: no
+    + policy | label: pci_decode -> system     | report: acpi -> acpi
+    + policy | label: platform -> devices      | report: pci_decode -> devices
+    + policy | label: platform -> system       | report: unused
+    + policy | label: platform -> sleep_states | report: unused
+  + route
+    + service LOG | + parent
+    + service ROM | + parent
+    + service PD  | + parent
+    + service CPU | + parent
+
++ start acpi | caps: 350 | ram: 6M
+  + route
+    + service LOG    | + parent
+    + service Report | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+    + service RM     | + parent
+
++ start pci_decode | caps: 350
+  + route
+    + service LOG | + parent
+    + service ROM | label: system | + child drivers_reports
+    + service Report              | + child drivers_reports
+    + service IO_MEM | + parent
+    + service ROM    | + parent
+    + service PD     | + parent
+    + service CPU    | + parent
+
++ start platform | caps: 400 | ram: 4M | managing_system: yes
+  + binary pc_platform
+  + provides
+    + service Platform
+    + service Dma
+  + config
+  | + policy | label_prefix: pc_nic | info: yes | + pci | class: ETHERNET
+  + route
+    + service LOG | + parent
+    + service ROM | label: devices      | + child drivers_reports
+    + service ROM | label: system       | + child drivers_reports
+    + service ROM | label: sleep_states | + child drivers_reports
+    + service Timer   | + child timer
+    + service IRQ     | + parent
+    + service IO_MEM  | + parent
+    + service IO_PORT | + parent
+    + service ROM     | + parent
+    + service PD      | + parent
+    + service CPU     | + parent
+    + service RM      | + parent
+
++ start pc_nic | caps: 140 | ram: 16M
+  + route
+    + service LOG      | + parent
+    + service Platform | + child platform
+    + service Dma      | + child platform
+    + service Uplink   | + child nic_router
+    + service Timer    | + child timer
+    + service ROM      | + parent
+    + service PD       | + parent
+    + service CPU      | + parent
+    + service RM       | + parent
+
++ start ssh_login_test | caps: 300 | ram: 64M
+  + config | port: 22 | max_connections: 64
+    + libc | stdout: /dev/log | stderr: /dev/log | socket: /socket | rng: /dev/random | rtc: /dev/rtc
+    + vfs
+      + dir dev
+        + log
+        + jitterentropy | name: random
+        + inline rtc | : 2026-01-01 00:00
+      + dir socket
+        + lwip | ip_addr: 10.0.3.2 | netmask: 255.255.255.0 | gateway: 10.0.3.1
+  + route
+    + service Nic   | + child nic_router
+    + service Timer | + child timer
+    + service ROM   | + parent
+    + service PD    | + parent
+    + service CPU   | + parent
+    + service LOG   | + parent
+    + service RM    | + parent
+-
+}
+
+# test keys; the endpoint's host key and the list of authorised keys go
+# into the boot image
+exec $services init $svc_dir >@stdout 2>@stderr
+foreach module { host_key authorized_keys } {
+	file copy -force [file join $svc_dir $module] [file join [run_dir] genode $module]
+}
+set host_port [exec $services port $svc_dir]
+
+build_boot_image [build_artifacts]
+
+append qemu_args " -nographic "
+append_qemu_nic_args "hostfwd=tcp:127.0.0.1:$host_port-10.0.2.55:22"
+
+set serial ""
+
+# wait for 'pattern' on the serial console, keeping all output in 'serial'
+proc wait_for { pattern timeout } {
+	global serial output serial_id
+	if {[info exists serial_id]} {
+		run_genode_until $pattern $timeout $serial_id
+	} else {
+		run_genode_until $pattern $timeout
+		set serial_id [output_spawn_id]
+	}
+	append serial $output
+}
+
+set connection 0
+
+# Run the OpenSSH client and wait until the server has closed the
+# connection. Returns the client's exit status and output; the server's
+# lines about this connection are left in 'log'.
+proc client { key user input args } {
+	global services svc_dir connection serial log
+	incr connection
+
+	set status 0
+	if {[catch {exec $services client $svc_dir $key $user {*}$args << $input 2>@1} out options]} {
+		set status [lindex [dict get $options -errorcode] 2]
+	}
+	wait_for "\\\[init -> ssh_login_test\\\] connection $connection: (closed|key exchange failed)\[^\\n\]*\\n" 60
+	set log [join [regexp -all -inline -line "^.*ssh_login_test\\\] connection $connection: .*$" $serial] "\n"]
+	return [list $status $out]
+}
+
+# the client logged in: greeting with the user and the key's fingerprint,
+# the input echoed, exit status 0, and the server's own record of the login
+proc expect_login { what key user args } {
+	global svc_dir log
+	lassign [client $key $user "ping-$what\n" {*}$args] status out
+
+	regexp {SHA256:\S+} [exec ssh-keygen -l -f [file join $svc_dir $key.pub]] fingerprint
+	if {$status != 0} { fail "$what: client exit status $status: $out" }
+	if {[string first "postern ssh login test: user $user key $fingerprint\n" $out] < 0} {
+		fail "$what: no greeting for $user with $fingerprint: $out"
+	}
+	if {[string first "ping-$what\n" $out] < 0} { fail "$what: input not echoed: $out" }
+	if {[string first "login of user $user with key $fingerprint" $log] < 0} {
+		fail "$what: server did not record the login: $log"
+	}
+	return $out
+}
+
+# the client was turned away: its exit status is not 0, its output matches
+# 'client_pattern' and holds no greeting, the server's lines match
+# 'server_pattern'
+proc expect_refusal { what key user client_pattern server_pattern args } {
+	global log
+	lassign [client $key $user "ping-$what\n" {*}$args] status out
+
+	if {$status == 0} { fail "$what: client exit status 0: $out" }
+	if {[string first "ping-$what" $out] >= 0} { fail "$what: input was echoed: $out" }
+	if {![regexp $client_pattern $out]} { fail "$what: client output lacks $client_pattern: $out" }
+	if {![regexp $server_pattern $log]} { fail "$what: server log lacks $server_pattern: $log" }
+	return $out
+}
+
+# no login is recorded for the connection just closed
+proc expect_no_login { what } {
+	global log
+	if {[regexp {login of user} $log]} { fail "$what: server recorded a login: $log" }
+}
+
+wait_for {\[init -> ssh_login_test\] listening on port 22 with libssh [0-9.]+/openssl[^\n]*\n} 150
+if {![regexp {\[init -> nic_router\] \[uplink\] NIC sessions: 1} $serial]} {
+	# the server listens before the network driver has its link
+	wait_for {\[init -> nic_router\] \[uplink\] NIC sessions: 1[^\n]*\n} 60
+}
+foreach n { 0 1 } {
+	if {![regexp "ssh_login_test\\\] authorised key $n: " $serial]} { fail "authorised key $n not loaded" }
+}
+
+# --- A: logins with an authorised key ----------------------------------------
+set out [expect_login default operator console0 -v]
+if {![regexp {kex: algorithm: sntrup761x25519-sha512@openssh\.com} $out]} {
+	fail "default login did not use the post-quantum hybrid key exchange: $out"
+}
+if {![regexp {kex: host key algorithm: ssh-ed25519} $out]} { fail "host key is not Ed25519" }
+if {![regexp {Host '\[127\.0\.0\.1\]:\d+' is known and matches the ED25519 host key} $out]} {
+	fail "client did not match the pinned host key: $out"
+}
+if {![regexp {cipher: chacha20-poly1305@openssh\.com} $out]} { fail "unexpected cipher: $out" }
+if {![regexp {Authentications that can continue: publickey\r?\n} $out]} {
+	fail "server offers more than public-key authentication: $out"
+}
+
+set out [expect_login curve25519 operator console0 -v -o KexAlgorithms=curve25519-sha256]
+if {![regexp {kex: algorithm: curve25519-sha256} $out]} { fail "curve25519 not negotiated: $out" }
+
+set out [expect_login aes-gcm operator serial-a_1 -v -o Ciphers=aes256-gcm@openssh.com]
+if {![regexp {cipher: aes256-gcm@openssh\.com} $out]} { fail "AES-GCM not negotiated: $out" }
+
+# --- B: refused before login ---------------------------------------------------
+expect_refusal unknown-key stranger console0 \
+	{Permission denied \(publickey\)\.} {denied, unknown key SHA256:\S+ for user console0}
+expect_no_login unknown-key
+
+expect_refusal bad-user operator Console0 \
+	{Permission denied \(publickey\)\.} {denied, invalid user name}
+expect_no_login bad-user
+
+# --- C: refused after login ----------------------------------------------------
+expect_refusal exec operator console0 {exec request failed on channel 0} {login of user console0} \
+	-- echo ping-exec
+expect_refusal subsystem operator console0 {subsystem request failed on channel 0} \
+	{login of user console0} -s -- sftp
+expect_refusal forwarding operator console0 {open failed: administratively prohibited} \
+	{login of user console0} -W 10.0.2.2:22
+
+# --- D: not offered --------------------------------------------------------------
+foreach kex { diffie-hellman-group14-sha256 diffie-hellman-group16-sha512 diffie-hellman-group-exchange-sha256 } {
+	set out [expect_refusal $kex operator console0 \
+		{no matching key exchange method found} {key exchange failed} -o KexAlgorithms=$kex]
+	if {[regexp {Their offer: [^\n]*diffie-hellman} $out]} { fail "server offers Diffie-Hellman: $out" }
+	expect_no_login $kex
+}
+expect_refusal 3des operator console0 {no matching cipher found} {key exchange failed} \
+	-o Ciphers=3des-cbc
+expect_no_login 3des
+
+# --- E: security keys ------------------------------------------------------------
+expect_login security-key sk_touch console0
+
+# --- F: a silent client ------------------------------------------------------------
+incr connection
+exec $services stall $svc_dir 14
+wait_for "\\\[init -> ssh_login_test\\\] connection $connection: key exchange failed\[^\\n\]*\\n" 30
+expect_login after-stall operator console0
+
+if {[regexp {ssh_login_test\] Error: } $serial]} { fail "the server reported an error" }
+
+puts "$connection connections: logins with an Ed25519 key and a security key, refusals as expected"
+puts "SSH login passed"

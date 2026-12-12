@@ -15,7 +15,7 @@ Ethernet).
 A postern is a small side gate in a fortification: one narrow, guarded way
 in.
 
-> **Early development. Not deployable.** Two demonstration scenarios run in
+> **Early development. Not deployable.** Demonstration scenarios run in
 > an emulator. The console-server functions are not built, nothing has run
 > on the target hardware, there are no releases, and nothing here has had
 > an independent security review.
@@ -57,7 +57,7 @@ every known weakness and when it is revisited.
 | M2: same image on the M920q | Not started (hardware not yet bought) |
 | M3: network driver, default-deny routing, lwIP client | Passing in QEMU; not yet run on the M920q |
 | M4: logs over TLS 1.3 to rsyslog, SNTP time, two outbound flows only | Passing in QEMU against test servers; not yet run against the operator's servers |
-| M5: console bridge for attached serial and USB-serial devices | Planned |
+| M5: console bridge for attached serial and USB-serial devices | Started: SSH library ported, login test passing in QEMU. Bridge not built |
 
 ## Quick start
 
@@ -68,18 +68,19 @@ Genode toolchain into `/usr/local/genode`. Packages:
 sudo apt-get install git curl wget make expect xorriso qemu-system-x86 \
     clang-tools tcl libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 \
     libxml2-utils flex bison rpcsvc-proto libelf-dev libssl-dev bc \
-    g++ openssl rsyslog rsyslog-gnutls chrony
+    g++ openssl rsyslog rsyslog-gnutls chrony openssh-client
 ```
 
 The second line of packages serves the toolchain; the third is needed to
 prepare Genode's C library and to configure the Linux sources the network
-driver is built from. The fourth serves `make test` and the test servers of
-`make m4`.
+driver is built from. The fourth serves `make test`, the test servers of
+`make m4` and the client of `make ssh-login`.
 
 ```sh
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
 make m3        # the same for M3
 make m4        # the same for M4; starts a test rsyslog and, with sudo, a test NTP server
+make ssh-login # the same for the SSH login test of the libssh port
 make test      # host-side unit tests with sanitisers
 make coverage  # coverage of the host-testable logic, with floors
 make fuzz      # replay the fuzz corpus, then fuzz for 60 seconds
@@ -88,8 +89,8 @@ make tidy      # clang-tidy with the flags of the real build
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 
-Each test target exits 0 and prints `M1 passed`, `M3 passed` or `M4 passed` when the test
-succeeds. The first run downloads about 160 MB of Linux sources and builds
+Each scenario target exits 0 and prints a line ending in `passed` (`M1 passed`,
+`SSH login passed`) when the test succeeds. The first run downloads about 160 MB of Linux sources and builds
 the network driver, which takes several minutes.
 
 ## What the scenarios show
@@ -106,6 +107,11 @@ the network driver, which takes several minutes.
   CA, with a client certificate. Impostor receivers are refused and get no
   data; an outage costs a bounded, reported number of lines. Only the log
   flow and the SNTP flow leave the router.
+- **SSH login, the library for M5.** The project's own port of libssh
+  serves a login from the stock OpenSSH client: public keys only, a
+  pinned Ed25519 host key, modern key exchange and ciphers only. Unknown
+  keys, commands, subsystems and forwarding are refused. This is a test
+  server, not the console bridge.
 
 Pass criteria, evidence and what the tests do not show are in
 [docs/testing](docs/testing/README.md).

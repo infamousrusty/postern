@@ -14,6 +14,7 @@ Recorded 12 December 2026. Values are enforced by `pins.env` and
 | C library | Genode's libc (FreeBSD 12.0.0 sources), port `libc-4ebc50e55e231fdc56d29f68c6226901ba93620c` |
 | Entropy source of the driver environment | jitterentropy 3.4.1, port `jitterentropy-6bed43a43605b0006c7298cf4824a8214f36bb07` |
 | TLS library | OpenSSL 3.5.10, the project's own port (`repos/endpoint/ports/openssl.port`), port `openssl-613ab8ce6d05912feea0a8a3e90b3888457644fd`, tarball SHA-256 `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`. See [ADR-0017](adr/0017-own-port-of-openssl-3-5-for-tls.md) |
+| SSH library | libssh 0.12.2, the project's own port (`repos/endpoint/ports/libssh.port`), port `libssh-c71e1812a83bb99cde5ab8446bc7c70794d55d01`, upstream commit `07430deb9b97b751ec5ea5a7fc307f40bf042e0a` (tag `libssh-0.12.2`), one patch. See [ADR-0019](adr/0019-libssh-port-without-finite-field-diffie-hellman-and-triple-des.md) and [libssh port](libssh-port.md) |
 | Toolchain | Genode toolchain 25.05 for Ubuntu 24.04 (GCC 14.2.0), still the version release 26.11 requires, from Codeberg releases, SHA-256 `6cab8e5f4490399a296a73b01695d5fb055a40f6ac04d61a3f7a7344003eb739` |
 | Static analyser | Clang 18 `scan-build`, via Genode's `STATIC_ANALYZE=1` |
 | Emulator | QEMU `qemu-system-x86_64` from Ubuntu 24.04 (not pinned by version yet) |
@@ -46,7 +47,8 @@ OS runs on PCs. Genode's seL4 support is described as experimental (section
 ## Third-party sources
 
 Every third-party source archive is downloaded by Genode's port tool and
-checked against a SHA-256 recorded in the pinned Genode commit. `pins.env`
+checked against a SHA-256 recorded in the pinned Genode commit, or, for a
+source fetched with Git, checked out at a pinned commit. `pins.env`
 records the resulting port hashes and `tool/setup.sh` fails if a port's
 directory does not carry the pinned name.
 
@@ -57,9 +59,10 @@ directory does not carry the pinned name.
 | libc | `genode.org` |
 | lwip, jitterentropy | GitHub release archives |
 | openssl (own port) | GitHub release archive of the OpenSSL project |
+| libssh (own port) | Git repository of the libssh project on GitLab, at a pinned commit |
 
 A build machine therefore needs outbound HTTPS to `codeberg.org`,
-`genode.org`, `github.com` and `cdn.kernel.org`. Nothing is taken from
+`genode.org`, `github.com`, `gitlab.com` and `cdn.kernel.org`. Nothing is taken from
 Genode's binary depot: all components in the boot image are built from
 source.
 

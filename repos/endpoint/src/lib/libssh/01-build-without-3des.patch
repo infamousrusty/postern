@@ -1,0 +1,43 @@
+SPDX-License-Identifier: LGPL-2.1-or-later
+
+Build without Triple DES when OpenSSL has none.
+
+The project's OpenSSL port is configured with no-des, so EVP_des_ede3_cbc()
+does not exist. libssh already leaves 3des-cbc out of its cipher table when
+HAVE_OPENSSL_DES_H is unset; this extends the same condition to the two
+places that still name the cipher. No behaviour changes for a build that
+has DES.
+
+diff --git a/src/kex.c b/src/kex.c
+index 4b0c806..63d7741 100644
+--- a/src/kex.c
++++ b/src/kex.c
+@@ -82,7 +82,11 @@
+ #  define AES_CBC ""
+ # endif /* HAVE_OPENSSL_AES_H */
+ 
+-# define DES_SUPPORTED ",3des-cbc"
++# ifdef HAVE_OPENSSL_DES_H
++#  define DES_SUPPORTED ",3des-cbc"
++# else /* HAVE_OPENSSL_DES_H */
++#  define DES_SUPPORTED ""
++# endif /* HAVE_OPENSSL_DES_H */
+ #endif /* HAVE_LIBCRYPTO */
+ 
+ #ifdef WITH_ZLIB
+diff --git a/src/libcrypto.c b/src/libcrypto.c
+index 1f7d638..836dc6d 100644
+--- a/src/libcrypto.c
++++ b/src/libcrypto.c
+@@ -436,9 +436,11 @@ static void evp_cipher_init(struct ssh_cipher_struct *cipher)
+     case SSH_AEAD_AES256_GCM:
+         cipher->cipher = EVP_aes_256_gcm();
+         break;
++#ifdef HAS_DES
+     case SSH_3DES_CBC:
+         cipher->cipher = EVP_des_ede3_cbc();
+         break;
++#endif /* HAS_DES */
+ #ifdef HAVE_BLOWFISH
+     case SSH_BLOWFISH_CBC:
+         cipher->cipher = EVP_bf_cbc();
