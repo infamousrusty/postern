@@ -42,16 +42,17 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 07 | Dependency auditing | CycloneDX SBOM of the pinned inputs matched against the Grype vulnerability database, with expiring exceptions | `dependency-audit.yml` / `sbom-audit` | Implemented |
 | 07 | Dependency auditing | Genode pin integrity (tag still at the pinned commit) and an issue when a newer release exists | `dependency-audit.yml` / `pins` | Implemented |
 | 07 | Dependency auditing | Dependency review of pull requests; OpenSSF Scorecard | `security.yml` / `dependency-review`; `scorecard.yml` | Implemented |
-| 08 | Unit testing | Host-side tests of the log forwarder's Genode-free logic, built with the address and undefined-behaviour sanitisers | `ci.yml` / `build-and-test` | Implemented for the log forwarder. Coverage and fuzzing planned (priority 3) |
+| 08 | Unit testing | Host-side tests of the log forwarder's Genode-free logic, built with the address and undefined-behaviour sanitisers | `ci.yml` / `build-and-test` | Implemented for the log forwarder |
+| 08 | Fuzz testing | libFuzzer harness over the same logic with property checks (sanitised output is printable ASCII, frames match their RFC 5425 octet count, calendar conversion round-trips). Committed corpus replayed on every change, 60 seconds of fuzzing per change, 15 minutes weekly | `host-tests.yml` / `fuzz` | Implemented |
 | 09 | Integration testing | M1, M3 and M4 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing, log delivery over TLS with receiver loss and impostors | `ci.yml` / `build-and-test` | Implemented |
 | 10 | Compatibility testing | One supported target today, so no matrix | | Applies from M2 |
 | 11 | Build validation | Full boot image build with `-Werror`; size report of own components and boot images in the run summary | `ci.yml` / `build-and-test` | Implemented |
-| 12 | Coverage analysis | gcov over host-side tests | | Planned with stage 08 |
+| 12 | Coverage analysis | Clang source-based line and branch coverage of the host-testable logic, reported in the run summary, with floors in `tool/ci/coverage.floor` | `host-tests.yml` / `coverage` | Implemented. Code that needs Genode to run is not measured (R10) |
 | 13 | Performance testing | None | | Not applicable yet: no performance requirement is defined |
 | 14 | Release validation | Checksums, provenance, SBOM attached to a release | | Planned (priority 4). The SBOM generator exists (`tool/sbom.sh`) |
 
 Local equivalents: `make lint`, `make m1`, `make m3`, `make m4`, `make test`, `make analyze`,
-`make tidy`, `tool/audit.sh`, `tool/sbom.sh`.
+`make tidy`, `make coverage`, `make fuzz`, `tool/audit.sh`, `tool/sbom.sh`.
 
 Semgrep is not used, which deviates from the standard's priority 2 list.
 It was trialled: the community edition installs 72 Python packages, one of
@@ -126,6 +127,7 @@ in `tool/ci/cppcheck-suppressions.txt`:
 | R1 | Single maintainer: no independent human review. A mistake or a compromised maintainer account can merge any change that passes the automated checks | Pull requests mandatory, required checks, no bypass for administrators, CODEOWNERS ready for a second reviewer, two-factor authentication on the account | A second maintainer joins |
 | R2 | The Genode commit, toolchain, ports and the tool binaries in `tool/ci/tools.env` are outside Dependabot's reach | Pinned by commit or SHA-256, changed only by pull request. A weekly job checks the Genode tag and opens an issue for a newer release. Tool binaries are updated by hand | A tool binary falls a major version behind |
 | R9 | Coding rules 3, 5 and 9 are matched textually, so a construct hidden behind a macro or alias would pass. Rule 8 bans such macros in own code | Review; clang-tidy covers `malloc`, `goto`, recursion and pointer arithmetic on the syntax tree | Own code outgrows textual rules |
+| R10 | Coverage and fuzzing reach only logic that is free of Genode dependencies. Component glue, session handling and the TLS link are exercised by the QEMU scenarios without a coverage figure | Coding rules keep parsing and formatting logic in Genode-free headers so that it stays testable | A component grows logic that cannot be moved into such a header |
 | R3 | Vulnerability matching covers only ports with a CPE in `tool/ci/cpe.map` (lwIP, Linux, FreeBSD libc). Genode itself, NOVA, the GRUB fork and jitterentropy have no usable identifier and are not matched | Quarterly review at each Genode release (limitation 8) | Each Genode release |
 | R4 | clang-format cannot express the Genode coding style exactly. Own code uses a clang-format style that keeps tabs and brace placement but differs from upstream Genode in detail | Style is enforced mechanically and applies to own code only | Never, unless code is contributed upstream |
 | R5 | Tcl run scripts and HID configuration have no static check | Executed in QEMU on every change | A linter becomes available |

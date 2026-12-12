@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Coverage and fuzzing of the Genode-independent logic on the build host.
+# The unit tests themselves, with sanitisers, run in ci.yml (make test).
+# Pull requests and pushes fuzz briefly as a smoke test; the weekly run
+# fuzzes for longer.
+name: Host tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "51 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Clang and LLVM tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang llvm jq
+      - name: Measure coverage and check the floors
+        run: tool/coverage.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep annotated source
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            work/coverage/annotated.txt
+            work/coverage/summary.json
+          if-no-files-found: warn
+          retention-days: 90
+
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Clang with the fuzzer runtime
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang libclang-rt-18-dev
+      - name: Replay corpus and fuzz
+        env:
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '900' || '60' }}
+        run: tool/fuzz.sh "$FUZZ_SECONDS"
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashes
+          path: work/fuzz/crashes
+          if-no-files-found: ignore
+          retention-days: 90

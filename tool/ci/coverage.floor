@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Minimum line and branch coverage (percent) of repos/endpoint/include by
+# the host-side unit tests. Raise when coverage rises; lower only with a
+# reason in the pull request.
+95 78
