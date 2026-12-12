@@ -192,8 +192,8 @@ check_adrs() {
 
 # --- links -------------------------------------------------------------------
 
-# Print "line<TAB>target" for every inline link, image and reference
-# definition outside code blocks and code spans.
+# Print "line<TAB>target" for every inline link, image, reference
+# definition and <http...> autolink outside code blocks and code spans.
 links_of() {
 	awk '
 		/^[ \t]*(```|~~~)/ { fence = !fence; next }
@@ -211,6 +211,12 @@ links_of() {
 				sub(/[ \t].*$/, "", target)
 				gsub(/^<|>$/, "", target)
 				print FNR "\t" target
+				line = substr(line, RSTART + RLENGTH)
+			}
+			line = $0
+			gsub(/`[^`]*`/, "", line)
+			while (match(line, /<https?:\/\/[^> \t]+>/)) {
+				print FNR "\t" substr(line, RSTART + 1, RLENGTH - 2)
 				line = substr(line, RSTART + RLENGTH)
 			}
 		}' "$1"
