@@ -1,11 +1,11 @@
-# Genode network endpoint
+# Postern
 
 A single-purpose, statically configured network endpoint built on the
 [Genode OS Framework](https://genode.org) with the NOVA kernel. Target
 hardware: Lenovo ThinkCentre M920q Tiny (Intel VT-d, I219-LM Ethernet).
 
-The repository name is historical. The project evaluated seL4 Microkit first
-and moved to Genode on 12 December 2026.
+The repository was called `seL4` until 12 December 2026: the project
+evaluated seL4 Microkit first and then moved to Genode.
 
 ## Status
 
