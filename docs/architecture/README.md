@@ -33,7 +33,7 @@ flowchart LR
     dev1["Serial device"]
     dev2["USB-serial device"]
 
-    operator -- "console session, mutually authenticated (planned)" --> sw
+    operator -- "console session over SSH (planned)" --> sw
     sw --- eth
     eth -. "SNTP, UDP 123 (planned)" .-> ntp
     eth -. "syslog over TLS, TCP 6514 (planned)" .-> syslog
@@ -143,7 +143,7 @@ project's own port of OpenSSL 3.5
 | --- | --- | --- | --- |
 | `usb_host`, `usb_serial` | Genode, Linux driver code | USB host controller and USB-serial adapters (FTDI, PL2303, CH341, CP210x) | M5 |
 | `uart` | Genode | PC serial ports other than the kernel's | M5 |
-| Console bridge | Own | Accepts the operator's authenticated connection and attaches it to one device's terminal session | M5 |
+| Console bridge | Own, with an own port of libssh | Accepts the operator's SSH connection, authenticates the operator's public key and attaches the session to one device's terminal session ([ADR-0018](../adr/0018-ssh-on-own-libssh-port-for-the-console.md)) | M5 |
 
 The planned set may change as it is built. Each addition with network,
 device or key access needs a decision record
@@ -174,7 +174,7 @@ Flows of the console server:
 | --- | --- | --- | --- |
 | Outbound | UDP 123 to the time server | `sntp_client`, router domain `time` | Built in QEMU (M4) |
 | Outbound | TCP 6514 (syslog over TLS) to the log receiver | `log_forwarder`, router domain `logs` | Built in QEMU (M4) |
-| Inbound | One TCP port for the operator's console session | Console bridge | Planned (M5) |
+| Inbound | One TCP port for the operator's console session, SSH | Console bridge | Planned (M5) |
 
 ## Data flows
 

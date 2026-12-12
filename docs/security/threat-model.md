@@ -125,7 +125,7 @@ bounds what a compromise yields.
 | T6 | An attacker on the path impersonates the log receiver, or reads or alters logs in transit | TLS 1.3 with the receiver's CA pinned in the image and a client certificate | Tested in QEMU (M4): two impostor receivers are refused and get no data |
 | T7 | A vulnerability in the TLS library is exploited by a peer | Outbound only, to one pinned address, behind the router. The library is OpenSSL 3.5 from the project's own port, with a reduced feature set, tracked by the dependency audit ([ADR-0017](../adr/0017-own-port-of-openssl-3-5-for-tls.md)) | Built (M4). Residual risk: the port is maintained by hand, and the library shares the forwarder's address space with the client key (limitations 15, 23) |
 | T8 | An attacker on the path forges SNTP answers and sets the clock | The router admits UDP 123 to the one internal server only. No trust decision uses the clock; TLS peers are pinned | Built (M4). Wrong log timestamps remain possible and are accepted ([ADR-0012](../adr/0012-sntp-from-internal-time-server.md)) |
-| T9 | An attacker connects to the console bridge without authorisation, or attacks its TLS server and parser before authentication | One inbound port; mutual authentication; the bridge is a small own component. The transport and its library are not chosen yet. OpenSSL 3.5 from the own port is available; using it for an inbound service needs its own decision record | Planned (M5). Open design item |
+| T9 | An attacker connects to the console bridge without authorisation, or attacks its SSH server before authentication | One inbound port; SSH with public-key authentication only and every unneeded protocol feature refused; the bridge is a confined component that holds only that port and the devices' terminal sessions. The SSH library is an own port of libssh 0.12, about 74,000 to 112,000 lines that parse unauthenticated input; a memory-safety defect there is contained by the component boundary, not prevented ([ADR-0018](../adr/0018-ssh-on-own-libssh-port-for-the-console.md)) | Planned (M5) |
 | T10 | Traffic flood exhausts the endpoint | Per-component memory quotas bound memory. No rate limiting and no CPU budgets are configured | Open |
 
 ### Attached devices (B4, B5)
@@ -135,7 +135,7 @@ bounds what a compromise yields.
 | T11 | A hostile USB device exploits the USB host controller driver or a class driver through crafted descriptors or transfers | Drivers run in their own components; DMA confined by the IOMMU; only USB-serial adapters of supported chipsets are to be handed to a driver, everything else ignored | Planned (M5) |
 | T12 | A USB device presents itself as something else (keyboard, storage, network) | No driver for those classes is in the image, and the USB policy is to name the permitted devices | Planned (M5) |
 | T13 | A serial device sends terminal escape sequences or other hostile bytes that attack the operator's terminal emulator | Out of scope for the endpoint, which passes console bytes through unchanged. Operators should use a terminal emulator hardened against untrusted output | Accepted, to be stated in the operator guidance |
-| T14 | One operator reaches a device they are not authorised for, or two sessions interfere | The bridge attaches an authenticated operator to one named device's terminal session | Planned (M5). Authorisation model not yet designed |
+| T14 | One operator reaches a device they are not authorised for, or two sessions interfere | The bridge attaches an authenticated operator to one named device's terminal session. The image lists each operator key with the devices it may reach; the SSH user name only selects among them (ADR-0018) | Planned (M5). Behaviour of concurrent sessions not yet designed |
 
 ### Between components (B6, B7)
 
@@ -213,10 +213,12 @@ revisited, is the [limitations register](../limitations.md).
 ## Open items
 
 1. Confirm the loss list and the assets with the maintainer.
-2. Choose the transport and TLS library for the console bridge (T9). The
-   own port of OpenSSL 3.5 exists; its timing behaviour without assembler
-   code and its feature set need review first (limitation 15).
-3. Design operator authentication and per-device authorisation (T14).
+2. Port libssh for the console bridge (T9, ADR-0018). Before it serves an
+   inbound port: review the timing behaviour of the OpenSSL port without
+   assembler code (limitation 15), settle the OpenSSL features libssh
+   needs, and fix the SSH algorithm list and connection limits.
+3. Show that the SSH server enforces the user-presence flag of FIDO2 keys,
+   and design the behaviour of concurrent sessions to one device (T14).
 4. Decide how per-device keys enter a build and how they are protected at
    rest (T24).
 5. Decide whether CPU budgets and rate limits are needed (T10, T17).
