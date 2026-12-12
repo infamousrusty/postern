@@ -79,8 +79,9 @@ check_complexity() {
 	cpp_files | xargs -r lizard --CCN 10 --length 60 --arguments 6 --warnings_only
 }
 
-# Working tree scan. CI additionally scans the full history.
-check_secrets() { gitleaks dir --no-banner --redact .; }
+# Scan of the commit history reachable from HEAD, which covers every tracked
+# file and nothing under work/. CI additionally scans all refs.
+check_secrets() { gitleaks git --no-banner --redact .; }
 
 fix() {
 	cpp_files | xargs -r clang-format -i

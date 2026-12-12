@@ -33,21 +33,21 @@ ThinkCentre M920q joins the matrix at M2 through hardware-in-the-loop tests.
 | 02 | Workflow validation | actionlint, zizmor (pedantic persona, offline) | `quality.yml` / `lint` | Implemented |
 | 03 | Formatting | clang-format, shfmt | `quality.yml` / `lint` | Implemented |
 | 04 | Linting | ShellCheck, yamllint, markdownlint-cli2 | `quality.yml` / `lint` | Implemented |
-| 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE`; Lizard for complexity and function length | `m1.yml` / `m1`; `quality.yml` / `lint` | Implemented |
+| 05 | Static analysis | Clang static analyser through Genode's `STATIC_ANALYZE`; Lizard for complexity and function length | `ci.yml` / `build-and-test`; `quality.yml` / `lint` | Implemented |
 | 05 | Static analysis | clang-tidy, cppcheck | | Planned (priority 2) |
 | 06 | Security analysis | Gitleaks over the full history | `security.yml` / `secrets` | Implemented |
 | 06 | Security analysis | CodeQL, Semgrep | | Planned (priority 2). CodeQL needs a public repository or GitHub Code Security |
 | 07 | Dependency auditing | Dependabot for actions and lint-tool lock files; inputs pinned by commit and checksum | `dependabot.yml`, `pins.env` | Implemented |
 | 07 | Dependency auditing | Upstream release watch for the Genode pin; dependency review; OpenSSF Scorecard | | Planned (priority 2) |
 | 08 | Unit testing | Host-side tests of hardware-independent logic | | Planned (priority 3). M1 has no such logic to test yet |
-| 09 | Integration testing | M1 scenario in QEMU: session routing, denial and quota containment | `m1.yml` / `m1` | Implemented |
+| 09 | Integration testing | M1 and M3 scenarios in QEMU: session routing, denial, quota containment, default-deny network routing | `ci.yml` / `build-and-test` | Implemented |
 | 10 | Compatibility testing | One supported target today, so no matrix | | Applies from M2 |
-| 11 | Build validation | Full boot image build with `-Werror` | `m1.yml` / `m1` | Implemented |
+| 11 | Build validation | Full boot image build with `-Werror` | `ci.yml` / `build-and-test` | Implemented |
 | 12 | Coverage analysis | gcov over host-side tests | | Planned with stage 08 |
 | 13 | Performance testing | None | | Not applicable yet: no performance requirement is defined |
 | 14 | Release validation | Checksums, SBOM, provenance | | Planned (priority 4) |
 
-Local equivalents: `make lint`, `make m1`, `make analyze`.
+Local equivalents: `make lint`, `make m1`, `make m3`, `make analyze`.
 
 ## Workflow hardening
 

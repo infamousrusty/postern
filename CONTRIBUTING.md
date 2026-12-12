@@ -20,7 +20,7 @@ On Ubuntu 24.04 with the packages listed in the README plus `clang-format`,
 ```sh
 make format    # apply clang-format and shfmt
 make lint      # every formatting, lint, workflow and secret check that CI runs
-make m1        # build and run the M1 scenario in QEMU
+make m1 m3     # build and run the M1 and M3 scenarios in QEMU
 make analyze   # Clang static analyser, must report no bugs
 ```
 

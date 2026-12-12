@@ -13,7 +13,7 @@ evaluated seL4 Microkit first and then moved to Genode.
 | --- | --- |
 | M1: isolation demonstrated in QEMU | Passing |
 | M2: same image on the M920q | Not started (hardware not yet bought) |
-| M3: network on the M920q, default-deny routing | Not started |
+| M3: network driver, default-deny routing, lwIP client | Passing in QEMU; not yet run on the M920q |
 
 ## Quick start
 
@@ -21,18 +21,25 @@ Requirements: Ubuntu 24.04 (x86-64) and sudo rights once to unpack the
 Genode toolchain into `/usr/local/genode`. Packages:
 
 ```sh
-sudo apt-get install git curl make expect xorriso qemu-system-x86 \
+sudo apt-get install git curl wget make expect xorriso qemu-system-x86 \
     clang-tools tcl libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 \
-    libxml2-utils
+    libxml2-utils flex bison rpcsvc-proto libelf-dev libssl-dev bc
 ```
+
+The second line of packages serves the toolchain; the third is needed to
+prepare Genode's C library and to configure the Linux sources the network
+driver is built from.
 
 ```sh
 make m1        # fetch pinned inputs, build, run M1 in QEMU, print payload hash
+make m3        # the same for M3
 make analyze   # Clang static analyser over own components
 make lint      # formatting, lint, workflow audit and secret checks, as in CI
 ```
 
-`make m1` exits 0 and prints `M1 passed` when the test succeeds.
+Each test target exits 0 and prints `M1 passed` or `M3 passed` when the test
+succeeds. The first run downloads about 160 MB of Linux sources and builds
+the network driver, which takes several minutes.
 
 ## What M1 shows
 
@@ -49,6 +56,26 @@ The scenario and its pass criteria are in
 [`repos/endpoint/run/m1.run`](repos/endpoint/run/m1.run). Init's
 configuration has no default route: every service a component may use is
 listed explicitly.
+
+## What M3 shows
+
+The network path consists of three parts, each in its own component:
+
+- `pc_nic`, Genode's PC network driver built from Linux driver sources. It
+  has access to the Ethernet device only, through the platform driver, and
+  passes frames to the NIC router. It has no IP address.
+- `nic_router`, Genode's NIC router, which holds the network policy. The
+  client's domain has one rule: TCP to one address and port. Everything
+  else from the client is dropped, and nothing can be initiated towards it.
+- `m3_client`, a component of this project that uses lwIP. It probes the
+  allowed destination and three forbidden ones (another port, another
+  address, UDP) and checks each outcome.
+
+An echo service listens behind every probed TCP destination, so a probe
+without a reply shows a drop by the router rather than a missing peer. The
+scenario and its pass criteria are in
+[`repos/endpoint/run/m3.run`](repos/endpoint/run/m3.run). As in M1, init's
+configuration has no default route.
 
 ## Layout
 

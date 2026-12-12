@@ -16,10 +16,14 @@ ported drivers or lwIP, which is contained by isolation instead.
 | 7 | Check every return value. Validate every value that arrives over a session interface before using it | `-Werror`, review |
 | 8 | Preprocessor limited to include guards and includes. No conditional compilation in own code | Review |
 | 9 | References over raw pointers. No pointer arithmetic, no function pointers. Virtual functions only where a Genode interface requires them | Review |
-| 10 | Compile with all warnings as errors. Run the static analyser on every change and keep it at zero findings | `make m1`, `make analyze`, CI |
+| 10 | Compile with all warnings as errors. Run the static analyser on every change and keep it at zero findings | Build, `make analyze`, CI |
 
 Error handling follows Genode's exception-free style (Genode Foundations
 26.05, section 7.2): fallible operations return a value that the caller must
 inspect.
+
+Rule 10 has one accepted deviation: a component that includes libc headers
+is compiled without `-Wconversion`, because the FreeBSD headers do not pass
+it (limitations register, entry 13). Its `target.mk` states this.
 
 Every source file starts with an SPDX licence identifier.

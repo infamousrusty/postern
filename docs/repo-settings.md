@@ -60,7 +60,7 @@ empty (administrators included).
 | Require review from Code Owners | Off until a second maintainer exists, for the same reason |
 | Require conversation resolution | On |
 | Allowed merge methods | Merge, squash |
-| Require status checks to pass | On: `m1`, `lint`, `secrets` |
+| Require status checks to pass | On: `build-and-test`, `lint`, `secrets` |
 | Require branches to be up to date | On |
 | Require signed commits | Recommended. Turn on once every contributor and automation signs commits; unsigned commits in a pull request would otherwise block a merge commit |
 

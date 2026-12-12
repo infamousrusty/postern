@@ -30,8 +30,15 @@ if [ ! -x /usr/local/genode/tool/25.05/bin/genode-x86-gcc ]; then
 fi
 
 # --- third-party ports, verified against the pinned hashes ---------------
-"$work/genode/tool/ports/prepare_port" nova grub2
-for port in "$PORT_NOVA" "$PORT_GRUB2"; do
+# nova, grub2: kernel and boot loader. linux: PC network driver (M3).
+# libc, lwip: TCP/IP for own components (M3). jitterentropy: entropy source
+# of the Linux driver environment. A port is fetched only if the directory
+# named by its pinned hash is missing, so later runs work offline.
+for port in "$PORT_NOVA" "$PORT_GRUB2" "$PORT_LINUX" "$PORT_LIBC" \
+	"$PORT_LWIP" "$PORT_JITTERENTROPY"; do
+	if [ ! -d "$work/genode/contrib/$port" ]; then
+		"$work/genode/tool/ports/prepare_port" "${port%-*}"
+	fi
 	if [ ! -d "$work/genode/contrib/$port" ]; then
 		echo "Error: port $port missing; upstream hash differs from pin" >&2
 		exit 1
@@ -43,7 +50,13 @@ if [ ! -f "$work/build/etc/build.conf" ]; then
 	"$work/genode/tool/create_builddir" x86_64 BUILD_DIR="$work/build"
 	sed -i 's/^QEMU_OPT += -display sdl/QEMU_OPT += -display none/' \
 		"$work/build/etc/build.conf"
-	echo "REPOSITORIES += $root/repos/endpoint" >>"$work/build/etc/build.conf"
 fi
+# Genode repositories beyond base, os and demo, added once each
+for repo in "$work/genode/repos/pc" "$work/genode/repos/dde_linux" \
+	"$work/genode/repos/libports" "$root/repos/endpoint"; do
+	if ! grep -qxF "REPOSITORIES += $repo" "$work/build/etc/build.conf"; then
+		echo "REPOSITORIES += $repo" >>"$work/build/etc/build.conf"
+	fi
+done
 
 echo "Setup complete: $work/build"

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Build validation and integration test: builds the boot image with the
-# pinned Genode toolchain, runs the M1 scenario in QEMU and runs Genode's
-# Clang static analyser over own components.
-name: M1
+# Build validation and integration tests: builds the boot images with the
+# pinned Genode toolchain, runs the milestone scenarios in QEMU and runs
+# Genode's Clang static analyser over own components.
+name: CI
 
 on:
   push:
@@ -18,10 +18,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  m1:
-    name: m1
+  build-and-test:
+    name: build-and-test
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,8 +30,11 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q expect xorriso qemu-system-x86 clang-tools tcl \
-            libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils
+            libfl2 libgmp10 libmpc3 libmpfr6 libexpat1 libzstd1 libxml2-utils \
+            wget flex bison rpcsvc-proto libelf-dev libssl-dev bc
       - name: Build and run M1 in QEMU
         run: make m1
+      - name: Build and run M3 in QEMU
+        run: make m3
       - name: Static analysis
         run: make analyze
