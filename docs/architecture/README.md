@@ -35,8 +35,8 @@ flowchart LR
 
     operator -- "console session, mutually authenticated (planned)" --> sw
     sw --- eth
-    eth -. "SNTP, UDP 123 (planned)" .-> ntp
-    eth -. "syslog over TLS, TCP 6514 (planned)" .-> syslog
+    eth -. "SNTP, UDP 123 (built in QEMU)" .-> ntp
+    eth -. "syslog over TLS, TCP 6514 (built in QEMU)" .-> syslog
     ports --- dev1
     ports --- dev2
 ```
@@ -204,7 +204,7 @@ The [build guide](../build.md) explains the mechanics and the
 | M3 | Network driver, default-deny routing, one lwIP client | Built in QEMU; not yet on hardware |
 | M4 | Time and logs | Built in QEMU against test servers; not yet run against the operator's servers |
 | M5 | Console bridge | Planned |
-| Later | Signed whole-image updates with rollback protection, own Secure Boot keys, TPM assessment; then fuzzing, fault injection, restart policy and a release build without debug output; then a second product from the same components | Planned |
+| Later | Signed whole-image updates with rollback protection, own Secure Boot keys, TPM assessment; then fuzzing of session interfaces, fault injection, restart policy and a release build without debug output; then a second product from the same components | Planned |
 
 Known weaknesses of the current state are kept in the
 [limitations register](../limitations.md).

@@ -20,6 +20,7 @@ fact has one home; other documents link to it.
 | Versions, hashes and sources of everything pinned | [Platform record](platform-record.md), enforced by `pins.env` |
 | Rules for own code | [Coding rules](coding-rules.md) |
 | Build mechanics and development workflow | [Build guide](build.md) |
+| Log format, forwarder configuration, what the log receiver needs | [Log forwarder and time](log-forwarder.md) |
 | What each test proves | [Testing](testing/README.md) |
 | CI jobs, quality gates, exceptions, residual risks of the pipeline | [CI controls](ci.md) |
 | GitHub settings | [Repository settings](repo-settings.md) |

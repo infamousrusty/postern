@@ -15,12 +15,16 @@
 ## Before opening a pull request
 
 On Ubuntu 24.04 with the packages listed in the README plus `clang-format`,
-`clang-tidy`, `cppcheck`, `jq`, `python3-venv` and `npm`:
+`clang-tidy`, `cppcheck`, `jq`, `python3-venv` and `npm`, and for coverage
+and fuzzing `clang`, `llvm` and `libclang-rt-18-dev`:
 
 ```sh
 make format    # apply clang-format and shfmt
 make lint      # every formatting, lint, workflow and secret check that CI runs
-make m1 m3     # build and run the M1 and M3 scenarios in QEMU
+make m1 m3 m4  # build and run the scenarios in QEMU; m4 needs sudo for its test time server
+make test      # host-side unit tests with sanitisers
+make coverage  # coverage of the host-testable logic, must stay above the floors
+make fuzz      # replay the fuzz corpus, then fuzz for 60 seconds
 make analyze   # Clang static analyser, must report no bugs
 make tidy      # clang-tidy with the flags of the real build
 ```

@@ -1,6 +1,6 @@
 # Threat model
 
-Revision of 12 December 2026. Review at every milestone, at every Genode
+Revision of 14 December 2026. Review at every milestone, at every Genode
 release and whenever a decision record changes a trust boundary.
 
 This model covers the first Postern product, the secure console server
@@ -20,7 +20,7 @@ review.
 | ID | Asset | Property that matters |
 | --- | --- | --- |
 | A1 | Console sessions to attached equipment | Confidentiality, integrity, and that only authorised operators get one. A console often grants privileged access to the equipment behind it |
-| A2 | Keys in the image: the log client key, later the console bridge's key | Confidentiality |
+| A2 | Keys in the image: the log forwarder's TLS client key, later the console bridge's key | Confidentiality |
 | A3 | The boot image and its configuration, which is the access-control policy | Integrity, authenticity |
 | A4 | Logs | Integrity, availability, truthful origin and time |
 | A5 | The endpoint's availability | Availability |
@@ -56,7 +56,7 @@ flowchart TB
         subgraph confined["Confined components: not trusted to be correct"]
             nic["pc_nic"]
             usb["usb_host, usb_serial, uart (planned)"]
-            apps["Network users with lwIP: m3_client; sntp_client, log forwarder, console bridge (planned)"]
+            apps["Network users: m3_client, sntp_client, log_forwarder; console bridge (planned)"]
         end
         subgraph policy["Policy enforcement"]
             router["nic_router"]
@@ -144,8 +144,8 @@ bounds what a compromise yields.
 | T15 | A compromised component opens a session to a service it should not use | Init configuration without a default route. A request with no route is denied | Tested (M1): the rogue's request is denied |
 | T16 | A compromised component exhausts memory and starves others | Per-component RAM and capability quotas. The component blocks inside its own budget | Tested (M1). Init does not yet report or restart such a component (limitation 10) |
 | T17 | A compromised component monopolises CPU time | Nothing configured | Open |
-| T18 | A client sends malformed or out-of-range values over a session interface to attack a server | Coding rule 7: every value arriving over a session is validated before use | Tested (M1) for the demonstration interface. Fuzzing of real interfaces is planned |
-| T19 | A compromised component writes misleading log lines or floods the log | Init prefixes each session label with the component's name, so the origin cannot be forged. Flooding can push other components' lines out of the bounded buffer | Planned (M4). Per-source limits are an open design item |
+| T18 | A client sends malformed or out-of-range values over a session interface to attack a server | Coding rule 7: every value arriving over a session is validated before use | Tested (M1) for the demonstration interface. The log forwarder's handling of log text, the one real input of this kind so far, is unit-tested and fuzzed on the host. Fuzzing through Genode session interfaces is planned |
+| T19 | A compromised component writes misleading log lines or floods the log | Init prefixes each session label with the component's name, so the origin cannot be forged. The forwarder reduces log text to printable ASCII and removes terminal escape sequences, so an embedded forged line arrives as the text of an ordinary line. Flooding can push other components' lines out of the bounded buffer | Tested in QEMU (M4) for origin and forged lines. Flooding is open: there are no per-source limits |
 | T20 | Two components collude through a covert channel | Not addressed. NOVA's kernel memory pool and core's capability space are known channels | Accepted (limitation 2) |
 | T21 | A component reads another's data through a CPU side channel (speculative execution, shared caches) | Not assessed. Firmware and microcode are kept current | Open |
 
@@ -155,7 +155,7 @@ bounds what a compromise yields.
 | --- | --- | --- | --- |
 | T22 | The attacker boots other media or changes firmware settings | Firmware supervisor password, boot order locked, unused boot sources disabled ([hardware guide](../hardware.md)) | Planned (procedure written, hardware not yet bought) |
 | T23 | The attacker replaces or modifies the boot image | Nothing verifies the image today. Secure Boot with own keys is planned; whether the firmware accepts own keys is unverified | Open (limitation 6) |
-| T24 | The attacker reads keys from the boot medium | Nothing protects them at rest. Sealing to the TPM is to be assessed | Open. A stolen or copied boot medium means the endpoint's certificates must be revoked |
+| T24 | The attacker reads keys from the boot medium | Nothing protects them at rest: the forwarder's client key is an unencrypted file in the image. Sealing to the TPM is to be assessed | Open (limitation 17). A stolen or copied boot medium means the endpoint's certificates must be revoked |
 | T25 | The attacker uses a management interface below the operating system | Intel AMT unprovisioned and disabled. The Management Engine itself remains | Planned (procedure); residual risk accepted (limitation 5) |
 | T26 | Kernel debug output on the first serial port leaks information or gives a foothold | Release images are to be built without kernel serial output | Planned |
 
@@ -169,7 +169,7 @@ bounds what a compromise yields.
 | T30 | The maintainer's account is taken over | Two-factor authentication with a hardware-backed factor, signed commits, fine-grained tokens ([repository settings](../repo-settings.md)) | Depends on account settings outside the repository |
 | T31 | A secret is committed | Gitleaks over the full history in CI; GitHub secret scanning and push protection as set out in the [repository settings](../repo-settings.md). A leaked credential is revoked and rotated ([security policy](../../SECURITY.md)) | Built |
 | T32 | A deployed endpoint is rolled back to an older, vulnerable image | Signed updates with rollback protection are planned | Open |
-| T33 | A build cannot be reproduced, so a tampered image cannot be told from a genuine one | Payload hash is stable for clean builds at the same path | Partial (limitation 7) |
+| T33 | A build cannot be reproduced, so a tampered image cannot be told from a genuine one | Payload hash is stable for clean builds at the same path | Partial (limitation 7). The M4 image holds certificates generated per run, so its hash differs between runs (limitation 25) |
 
 ## Assumptions
 
@@ -199,11 +199,18 @@ bounds what a compromise yields.
 Claimed, with a test behind it: in QEMU, a component without a route cannot
 obtain a session; a component that exhausts its memory does not disturb
 others; a server rejects out-of-range input; a network user reaches only
-the one destination its router domain permits.
+the one destination its router domain permits; the log forwarder sends
+nothing to a receiver whose certificate does not chain to the pinned CA or
+does not carry the configured name; a receiver outage costs a bounded,
+reported number of log lines and stops no component; a forged log line
+embedded in a component's output reaches the receiver as ordinary text
+under that component's own name. The log and time claims rest on test
+servers and certificates made for each run.
 
 Not claimed: anything about behaviour on real hardware; IOMMU confinement;
 boot integrity; protection of keys at rest; resistance to denial of
-service; absence of vulnerabilities in the kernel, the drivers or lwIP;
+service; trustworthy time; complete log delivery (limitations 19 and 20);
+absence of vulnerabilities in the kernel, the drivers, lwIP or OpenSSL;
 memory safety of own code beyond what the coding rules and analysers
 catch.
 

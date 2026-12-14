@@ -1,7 +1,8 @@
 # Operations
 
-No Postern endpoint is deployed. The console-server functions are not
-built, and no image has run on hardware. This document therefore has two
+No Postern endpoint is deployed. Time and log forwarding run in an
+emulator against test servers; the console bridge is not built, and no
+image has run on hardware. This document therefore has two
 parts: the maintenance that the repository needs today, which is real and
 recurring, and the operating model for the first deployment, which is a
 plan and is marked as such.
@@ -63,8 +64,9 @@ repository defines no secrets and CI uses none.
 
 ## Operating an endpoint (planned)
 
-Everything below is the intended model. It will change as milestones M2,
-M4 and M5 are built, and each procedure will be replaced by a tested one.
+Everything below is the intended model. It will change as milestones M2
+and M5 are built and as M4 is run against the operator's servers, and each
+procedure will be replaced by a tested one.
 
 ### What the operator must provide
 
@@ -76,8 +78,10 @@ M4 and M5 are built, and each procedure will be replaced by a tested one.
 | A static IP address, netmask and gateway for each endpoint | Network | To be supplied |
 | One supported USB-serial chipset to standardise on | Console server (M5) | To be chosen |
 
-The reference configuration for the rsyslog listener will be the one the M4
-test runs against. It is not reproduced here before it has been tested.
+The rsyslog listener configuration that the M4 test runs against, and
+what the certificates must contain, are in the
+[log forwarder document](log-forwarder.md#what-the-receiving-side-needs).
+It has been exercised with a test rsyslog on the build host only.
 
 ### Building an image for a device
 
@@ -105,11 +109,11 @@ What can be observed from outside:
 
 | Signal | Where | Meaning |
 | --- | --- | --- |
-| Log lines from every component | rsyslog receiver | Normal operation |
+| Log lines from the components routed to the forwarder | rsyslog receiver | Normal operation. The kernel, init, the timer, the time report store and the NIC router do not log through the forwarder ([limitations](limitations.md), entry 20) |
 | A dropped-line count after a gap | rsyslog receiver | The endpoint could not reach the receiver and discarded its oldest lines |
 | Lines flagged as unsynchronised time | rsyslog receiver | The endpoint has not had an answer from the NTP server since it started |
 | Silence | rsyslog receiver | Endpoint down, network path broken, or log forwarding failed. Alert on it at the receiver: the endpoint cannot report its own absence |
-| NIC router drop messages | rsyslog receiver | Something inside the endpoint tried to reach a destination outside its policy. Investigate: in a correct image this does not happen |
+| NIC router drop messages | Kernel serial console only | Something inside the endpoint tried to reach a destination outside its policy. In a correct image this does not happen. The router does not log through the forwarder, so today this signal cannot be seen remotely, and a release image without kernel output would lose it |
 
 ### Updating
 
