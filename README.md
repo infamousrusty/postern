@@ -15,10 +15,10 @@ Ethernet).
 A postern is a small side gate in a fortification: one narrow, guarded way
 in.
 
-> **Early development. Not deployable.** Two demonstration scenarios run in
-> an emulator. The console-server functions are not built, nothing has run
-> on the target hardware, there are no releases, and nothing here has had
-> an independent security review.
+> **Early development. Not deployable.** Three scenarios run in an
+> emulator, the last of them against test servers only. The console bridge
+> is not built, nothing has run on the target hardware, there are no
+> releases, and nothing here has had an independent security review.
 
 ## What it is
 
@@ -119,6 +119,7 @@ Pass criteria, evidence and what the tests do not show are in
 | Why it is built this way | [Architecture decision records](docs/adr/README.md) |
 | Building and developing | [Build guide](docs/build.md), [coding rules](docs/coding-rules.md) |
 | Hardware | [Hardware guide](docs/hardware.md) |
+| Log forwarding and time | [Log forwarder and time](docs/log-forwarder.md) |
 | Tests | [Testing](docs/testing/README.md) |
 | Maintenance and deployment planning | [Operations](docs/operations.md) |
 | Pinned inputs | [Platform record](docs/platform-record.md) |

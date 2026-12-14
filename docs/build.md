@@ -11,7 +11,9 @@ guide explains what the commands do and how to change things safely.
 - The packages listed in the [README](../README.md#quick-start). For the
   lint and formatting checks, also the packages named in
   [CONTRIBUTING](../CONTRIBUTING.md#before-opening-a-pull-request).
-- `sudo` rights once: the Genode toolchain unpacks to `/usr/local/genode`.
+- `sudo` rights: once for the Genode toolchain, which unpacks to
+  `/usr/local/genode`, and on each `make m4`, which starts a test time
+  server on UDP port 123.
 - Outbound HTTPS on the first run to `codeberg.org`, `genode.org`,
   `github.com` and `cdn.kernel.org` (sources), and to `github.com`,
   `pypi.org` and `registry.npmjs.org` for the lint tools. Later runs work

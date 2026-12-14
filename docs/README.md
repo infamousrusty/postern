@@ -15,6 +15,7 @@ says which is which.
 | Know why it is built this way | [Architecture decision records](adr/README.md) |
 | Build and run it | [Build and development guide](build.md) |
 | Buy and prepare the hardware | [Hardware guide](hardware.md) |
+| Configure log forwarding or set up the receiver | [Log forwarder and time](log-forwarder.md) |
 | See what is tested and how | [Testing](testing/README.md) |
 | Maintain the repository or plan a deployment | [Operations](operations.md) |
 | Contribute a change | [CONTRIBUTING](../CONTRIBUTING.md), [coding rules](coding-rules.md), [documentation guide](documentation.md) |

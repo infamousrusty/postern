@@ -173,9 +173,10 @@ Each gap has an entry in the [limitations register](../limitations.md).
 ## Reproducibility
 
 Each scenario run prints a payload hash over all files in the boot image.
-It is the same for two clean builds at the same path. It is recorded in the
-CI log and can be compared between runs; nothing compares it automatically
-yet.
+It is the same for two clean builds at the same path, except for M4,
+whose image holds certificates generated for each run (limitations
+register, entry 25). It is recorded in the CI log and can be compared
+between runs; nothing compares it automatically yet.
 
 ## Evidence
 
